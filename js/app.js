@@ -117,17 +117,6 @@
   }
   applySettings();
 
-  const STAGES = ['ゴールを決める', '論点を出し切る', '話の筋を決める', '作る', '確認して出す'];
-  const PEAK = 2; // ここを越えると「考える」→「作る」
-  const STORIES = [
-    { k: 'unaware', q: '問題に気づいていない', steps: ['現状', '問題', '影響', '解決策'] },
-    { k: 'aware', q: '問題は理解している', steps: ['課題', '解決方針', '具体策'] },
-    { k: 'choosing', q: 'やり方に迷っている', steps: ['判断基準', '選択肢の比較', '推奨案', '次の行動'] },
-    { k: 'skeptic', q: '提案に懐疑的', steps: ['懸念', '検証・根拠', '妥当性', '提案'] },
-    { k: 'agreed', q: '方針は合意済み', steps: ['合意した方針', '実行計画', '役割', '次の行動'] },
-    { k: 'new', q: '新しい価値をまだ知らない', steps: ['理想の未来', '現状との差', '新しい価値', '実現方法'] },
-    { k: 'structure', q: '全体の構造が見えていない', steps: ['全体像', '構成要素', '関係性', '示唆'] },
-  ];
   const HITS = ['DONE.', '粉砕。', '完了。', '片付いた。', 'ナイス。', 'クリア。', '撃破。'];
 
   function newTask(text) {
@@ -139,6 +128,7 @@
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
   let IG = null; // IGNITION ENGINE（応援・名言）
+  let CV = null; // CONVERGE ENGINE（思考タスク）
   let afterReset = false;
   // 一覧で3分なにも触らなければ、ミニゲームをそっと勧める
   let nudge = false, idleT = 0;
@@ -175,7 +165,7 @@
       list.innerHTML = open.map((t, i) => {
         const isNext = next && t.id === next.id;
         const kind = t.type === 'thinking'
-          ? `<span class="kind ${t.think && t.think.phase === 'make' ? 'stage' : ''}">${t.think ? (t.think.phase === 'make' ? '作る' : '思考') + ' ' + Math.min(5, t.think.stage + 1) + '/5' : '思考'}</span>`
+          ? `<span class="kind ${CV && CV.chip(t) === '作る' ? 'stage' : ''}">${CV ? CV.chip(t) : '思考'}</span>`
           : t.work > 60000 ? `<span class="kind">▶ ${Math.round(t.work / 60000)}分</span>` : '';
         const ks = kids(t.id), ok = ks.filter((k) => k.status === 'open');
         const ripe = ks.length > 0 && !ok.length;
@@ -580,16 +570,17 @@
   let entryId = null;
   function openEntry(id) {
     const t = task(id); if (!t) return; entryId = id;
-    const th = t.think;
+    if (t.think && !CV.isV3(t)) { CV.migrate(t); save(); }
+    const th = CV.isV3(t) ? t.think : null;
     const main = t.type === 'thinking' && th
-      ? `<button class="btn" data-act="go">再開する</button>
-         ${t.next ? `<div style="color:var(--muted);font-size:13px">次の一手：${esc(t.next)}</div>` : ''}
+      ? `${CV.commandHTML(t, true)}
+         <button class="btn" data-act="go">作業を始める</button>
          <button class="btn ghost" data-act="go5">まず5分だけ</button>`
       : `<button class="btn" data-act="go">はじめる</button>
          <button class="btn ghost" data-act="go5">まず5分だけ</button>
-         <button class="btn ghost" data-act="go-think">重い仕事として始める<br><small style="font-weight:400;color:var(--muted)">目的と完成条件を先に決める</small></button>`;
+         <button class="btn ghost" data-act="go-think">考える仕事として始める<br><small style="font-weight:400;color:var(--muted)">ゴール → 吐き出す → まとめる → 決める → 作る</small></button>`;
     $('entryInner').innerHTML = `
-      <div class="label">${t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}${th ? ` ${Math.min(5, th.stage + 1)}/5` : ''}</div>
+      <div class="label">${t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}${th ? ` ${th.stage + 1}/5` : ''}</div>
       ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
       ${IG && IG.eventLine('start') ? `<div class="ign-line">${esc(IG.eventLine('start'))}</div>` : ''}
@@ -611,42 +602,20 @@
     setTimeout(() => openDoing(t, five), 420);
   }
 
-  // ================= DEFINE（ゴールロック） =================
-  function openDefine(t) {
-    document.body.dataset.mood = 'think';
-    const th = t.think || {};
-    const conds = th.conds || ['', '', ''];
-    const lastNote = S.notes[S.notes.length - 1];
-    $('defineInner').innerHTML = `
-      <div class="bar"><button class="back" data-act="define-back">← 戻る</button><span class="phase" style="margin:0">STAGE 1/5 · ゴールを決める</span><span></span></div>
-      <h1 class="doing-title display">${esc(t.text)}</h1>
-      ${lastNote ? `<div class="goal" style="cursor:default"><div class="k">前回の発見</div><div class="v">${esc(lastNote.text)}</div></div>` : ''}
-      <div class="field"><label>目的：この仕事で、相手に何を判断・行動してほしい？<em>必須</em></label><input id="dfGoal" value="${esc(th.goal)}" placeholder="例：サイト改善の優先順位に合意してもらう"></div>
-      <div class="two">
-        <div class="field"><label>相手の今の認識（任意）</label><input id="dfBefore" value="${esc(th.before)}" placeholder="例：課題は分かるが何からやるか迷っている"></div>
-        <div class="field"><label>終わった後の認識（任意）</label><input id="dfAfter" value="${esc(th.after)}" placeholder="例：まずこの3つからやると決められる"></div>
-      </div>
-      <div class="field"><label>今日の完成条件（3つまで）<em>1つ以上</em></label><div class="multi">
-        ${[0, 1, 2].map((i) => `<input class="dfCond" value="${esc(conds[i] || '')}" placeholder="${['例：課題を特定している', '例：優先順位と根拠を示せる', '例：次の行動を提示できる'][i]}">`).join('')}
-      </div></div>
-      <div class="field"><label>今回やらないこと（任意）</label><input id="dfNogo" value="${esc(th.nogo)}" placeholder="例：全施策の詳細設計"></div>
-      <div class="field"><label>使う時間の目安（任意）</label><div style="display:flex;gap:6px;flex-wrap:wrap" id="dfApp">
-        ${['30分', '1時間', '2時間', '半日', '決めない'].map((a) => `<button type="button" class="chip ${(th.appetite || '決めない') === a ? 'on' : ''}" data-act="df-app" data-v="${a}">${a}</button>`).join('')}
-      </div></div>
-      <p class="note" style="color:var(--muted);font-size:12px;margin:6px 0 18px;line-height:1.7">時間の目安は、品質を下げる理由にはしない。新しい事実で前提が変わったら、理由を残してゴールを変えていい。</p>
-      <button class="btn" style="width:100%;padding:16px" data-act="define-go">ゴールを決めて、突入</button>`;
-    show('define');
-    document.body.dataset.mood = 'think';
-    setTimeout(() => $('dfGoal').focus(), 300);
+  // ================= 思考タスク（CONVERGE ENGINE：js/converge.js） =================
+  function startThinking(t, five) {
+    CV.init(t); save();
+    if (run && run.id === t.id) { renderDoing(); return; }
+    launch(t, five);
   }
-
   // ================= NOW DOING =================
   let run = null; // { id, seg: 開始時刻|null, five: 終了時刻|null }
   let timerIv = 0;
   function openDoing(t, five) {
     if (!t.startedAt) t.startedAt = Date.now();
-    run = { id: t.id, seg: Date.now(), five: five ? Date.now() + 5 * 60000 : null, prevStage: t.think ? t.think.stage : 0 };
+    run = { id: t.id, seg: Date.now(), five: five ? Date.now() + 5 * 60000 : null };
     save(); show('doing'); renderDoing(); startTimer();
+    if (CV.isV3(t)) requestAnimationFrame(() => { $('doing').scrollTop = t.think.ui.scroll || 0; });
   }
   function curTask() { return run && task(run.id); }
   function pauseRun() { const t = curTask(); if (run && run.seg && t) { t.work += Date.now() - run.seg; run.seg = null; save(); } }
@@ -654,6 +623,7 @@
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
   function tickTimer() {
     const t = curTask(), el = $('timer'); if (!t || !el) return;
+    if (t.think) CV.tick(t);
     if (run.five) {
       const left = run.five - Date.now();
       if (left <= 0) { run.five = null; fiveDone(); }
@@ -673,246 +643,40 @@
       </div>`);
   }
 
-  function hillSVG(stage) {
-    const f = (x) => 62 - 52 * Math.exp(-Math.pow((x - 150) / 64, 2));
-    let d = ''; for (let x = 0; x <= 300; x += 6) d += (x ? 'L' : 'M') + x + ',' + f(x).toFixed(1);
-    let dl = ''; for (let x = 150; x <= 300; x += 6) dl += (x === 150 ? 'M' : 'L') + x + ',' + f(x).toFixed(1);
-    const X = [22, 86, 150, 214, 278], x = X[Math.min(4, stage)];
-    return { svg: `<svg viewBox="0 -8 300 84" aria-label="考える段階と作る段階">
-      <path d="${d}" fill="none" stroke="#2c2c34" stroke-width="2"/>
-      <path d="${dl}" fill="none" stroke="${stage > PEAK ? 'var(--accent)' : 'transparent'}" stroke-width="2.5"/>
-      <line x1="150" y1="2" x2="150" y2="70" stroke="#2c2c34" stroke-dasharray="3 4"/>
-      <text x="62" y="76" fill="#6b6b73" font-size="9" text-anchor="middle" letter-spacing="2">考える（不確実）</text>
-      <text x="238" y="76" fill="#6b6b73" font-size="9" text-anchor="middle" letter-spacing="2">作る（決まった）</text>
-      <g id="hillDot" style="transition:transform .9s cubic-bezier(.3,1.4,.5,1)" data-x="${x}" data-y="${f(x)}">
-        <circle r="10" fill="var(--accent)" opacity=".18"/><circle r="5" fill="var(--accent)"/></g>
-    </svg>`, pos: (s) => { const xx = X[Math.min(4, s)]; return [xx, f(xx)]; } };
-  }
-
-  function renderDoing(anim) {
+  function renderDoing() {
     const t = curTask(); if (!t) return;
-    const th = t.think;
-    const thinking = t.type === 'thinking' && th;
-    document.body.dataset.mood = thinking ? (th.phase === 'make' ? 'make' : 'think') : 'make';
+    if (t.think && !CV.isV3(t)) { CV.migrate(t); save(); }
+    const thinking = t.type === 'thinking' && CV.isV3(t);
+    document.body.dataset.mood = thinking ? (t.think.stage === 4 ? 'make' : 'think') : 'make';
     let html = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><div class="timer" id="timer"></div><button class="reset-btn" data-act="reset" title="気分を切り替えるミニゲーム">RESET</button></div>`;
-    html += `<div class="phase">${thinking ? (th.phase === 'make' ? 'MAKING — 作る段階' : 'THINKING — 考える段階') : 'NOW DOING'}</div>`;
+    html += `<div class="phase">${thinking ? 'THINKING — 考えるほど、次の行動が明確になる' : 'NOW DOING'}</div>`;
     html += `<h1 class="doing-title display">${esc(t.text)}</h1>`;
-    if (thinking) {
-      html += `<div class="goal" data-act="goal-toggle"><div class="k"><span>目的に戻る</span><span>▾</span></div><div class="v">${esc(th.goal)}</div>
-        <div class="detail">
-          ${th.before || th.after ? `<div><b>相手</b>${esc(th.before || '—')} → ${esc(th.after || '—')}</div>` : ''}
-          <div><b>完成条件</b>${th.conds.map(esc).join(' / ')}</div>
-          ${th.nogo ? `<div><b>やらない</b>${esc(th.nogo)}</div>` : ''}
-          ${th.appetite && th.appetite !== '決めない' ? `<div><b>目安</b>${esc(th.appetite)}</div>` : ''}
-          <div style="margin-top:6px"><button class="linkbtn" data-act="goal-edit">ゴールを変える（理由を残す）</button></div>
-        </div></div>`;
-      const h = hillSVG(th.stage);
-      html += `<div class="hill">${h.svg}</div>`;
-      html += `<div class="stages">${STAGES.map((s, i) => `<div class="${i < th.stage ? 'done' : i === th.stage ? 'cur' : ''}">${s}</div>`).join('')}</div>`;
-      html += stagePanel(t);
-    }
-    html += `<div class="next-move"><span class="k">次の一手</span><input id="nextInput" value="${esc(t.next)}" placeholder="${thinking ? nextPh(th.stage) : '例：最初の1行を書く'}" maxlength="80"></div>`;
-    if (!thinking) {
+    if (thinking) html += CV.mainHTML(t);
+    else {
+      html += `<div class="next-move"><span class="k">次の一手</span><input id="nextInput" value="${esc(t.next)}" placeholder="例：最初の1行を書く" maxlength="80"></div>`;
       html += `<div class="panel"><h3>GO</h3><div class="q">やることは一つ。終わったら「完成した」で壊しに行く。</div>
-        <div class="note">思っていたより重い仕事だったら → <button class="linkbtn" data-act="go-think">ゴールを決めて思考タスクにする</button></div></div>`;
+        <div class="note">思っていたより重い仕事だったら → <button class="linkbtn" data-act="go-think">考える仕事として整理する</button></div></div>`;
     }
     $('doingInner').innerHTML = html;
-
-    // dock
-    $('dockInner').innerHTML = `${thinking ? `<form class="park-input" id="parkForm"><input id="parkInput" placeholder="浮かんだ論点を書いて退避（分類はあとで）" maxlength="120"><button type="button" data-act="park-open">今は考えない <b id="parkN">${th.parks.length}</b></button></form>` : ''}
-      <div class="acts"><button class="btn ghost" data-act="stuck">詰まった</button><button class="btn" data-act="finish">完成した</button></div>`;
-    if (thinking) $('parkForm').addEventListener('submit', (e) => { e.preventDefault(); parkAdd(); });
-    const ni = $('nextInput'); ni.addEventListener('input', () => { t.next = ni.value; save(); });
-
-    if (thinking) {
-      const dot = $('hillDot'), h = hillSVG(th.stage);
-      const [fx, fy] = h.pos(anim != null ? anim : th.stage), [tx, ty] = h.pos(th.stage);
-      dot.style.transform = `translate(${fx}px,${fy}px)`;
-      if (anim != null) requestAnimationFrame(() => requestAnimationFrame(() => { dot.style.transform = `translate(${tx}px,${ty}px)`; }));
-      if (th.stage === 2) bindStory(t);
-      const lk = $('linkInput');
-      if (lk) lk.addEventListener('input', () => { const v = lk.value.trim(); t.think.link = v; save(); $('linkOpen').href = /^https:\/\//.test(v) ? v : '#'; });
+    if (thinking) { $('dockInner').innerHTML = CV.dockHTML(t); CV.bind(t); }
+    else {
+      $('dockInner').innerHTML = `<div class="acts"><button class="btn ghost" data-act="stuck">詰まった</button><button class="btn" data-act="finish">完成した</button></div>`;
+      const ni = $('nextInput'); ni.addEventListener('input', () => { t.next = ni.value; save(); });
     }
     tickTimer();
   }
-  const nextPh = (s) => ['例：目的を一文で書く', '例：気になっている論点を全部書き出す', '例：相手の今の状態を選ぶ', '例：見出しを3つ書く', '例：完成条件を一つずつ確かめる'][s] || '';
-
-  function stagePanel(t) {
-    const th = t.think, s = th.stage;
-    const head = (q) => `<h3>STAGE ${s + 1}/5 · ${STAGES[s]}</h3><div class="q">${q}</div>`;
-    if (s === 1) {
-      const recent = th.parks.slice(-5).reverse();
-      return `<div class="panel">${head('浮かんだ論点を下の欄に殴り書きして、頭の外へ出す。分類はあとで。')}
-        ${recent.length ? `<div style="display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c9c6bf">${recent.map((p) => `<div>・${esc(p.text)}</div>`).join('')}</div>` : '<div class="note">まだ0件。思いついた順でいい。</div>'}
-        <div class="act"><button class="btn" data-act="stage-clear">出し切った → 次へ</button>${th.parks.length ? `<button class="btn quiet small" data-act="park-open">仕分ける（任意）</button>` : ''}</div></div>`;
-    }
-    if (s === 2) {
-      const st = th.story;
-      return `<div class="panel">${head('話の筋を決める。相手は今どんな状態？')}
-        <div class="patterns">${STORIES.map((p) => `<button data-act="story-pick" data-k="${p.k}" class="${st && st.k === p.k ? 'on' : ''}">${p.q}<small>${p.steps.join(' → ')}</small></button>`).join('')}</div>
-        ${st ? `<div class="story-steps" id="storySteps">${st.steps.map((x, i) => `<div class="st"><span>${i + 1}</span><input data-i="${i}" value="${esc(x.text)}" placeholder="${esc(x.label)}：一言で"></div>`).join('')}</div>` : ''}
-        <div class="note">候補を並べ続けない。今の最善を一つ選んで、作りながら直す。</div>
-        <div class="act"><button class="btn" data-act="story-lock" ${st ? '' : 'disabled'}>この筋で決める</button></div></div>`;
-    }
-    if (s === 3) {
-      const st = th.story;
-      return `<div class="panel">${head('決めた筋で、作る。')}
-        ${st ? `<div class="story-steps locked">${st.steps.map((x, i) => `<div class="st"><span>${i + 1}</span><input value="${esc(x.text ? x.label + '：' + x.text : x.label)}" readonly tabindex="-1"></div>`).join('')}</div>` : ''}
-        <div class="field" style="margin-top:14px" data-act="link-open"><label>成果物のリンク（任意：Google Docs / Figma など）</label>
-          <div style="display:flex;gap:6px"><input id="linkInput" value="${esc(th.link)}" placeholder="https://"><a class="btn quiet small" id="linkOpen" target="_blank" rel="noopener" href="${/^https:\/\//.test(th.link || '') ? esc(th.link) : '#'}" style="text-decoration:none">開く</a>${st ? '<button class="btn quiet small" data-act="story-copy">構成をコピー</button>' : ''}</div></div>
-        <div class="act"><button class="btn" data-act="stage-clear">作り終えた → 確認へ</button><button class="linkbtn" data-act="back-think">考える段階に戻る</button></div></div>`;
-    }
-    if (s >= 4) {
-      return `<div class="panel">${head('もう終えていい？')}
-        <div class="note" style="margin-top:0">完成条件を確かめて、満たしていたら壊しに行く。</div>
-        <div class="act"><button class="btn" data-act="finish">完成判定をする</button></div></div>`;
-    }
-    return '';
-  }
-
-  function bindStory(t) {
-    const box = $('storySteps'); if (!box) return;
-    box.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', () => { t.think.story.steps[+inp.dataset.i].text = inp.value; save(); }));
-  }
-
-  function clearStage(t) {
-    const th = t.think, from = th.stage;
-    th.stage = Math.min(4, from + 1);
-    S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'stage', taskId: t.id, text: t.text, stage: from });
-    if (from === PEAK) { th.phase = 'make'; if (th.story) th.story.locked = true; }
-    save(); renderDoing(from);
-    if (from === PEAK) phaseBreak(); else stageFx(from);
-  }
-  function stageFx(from) {
-    FX.sound.stage(); FX.haptic(15);
-    FX.banner(`<small>STAGE ${from + 1}/5 CLEAR</small>${STAGES[from]}`, 'stage');
-    const dot = $('hillDot'); const r = dot ? dot.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 };
-    setTimeout(() => FX.softGlow(r.left + r.width / 2, r.top + r.height / 2), 500);
-  }
-  function phaseBreak() {
-    S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'phase', taskId: run.id, text: curTask().text });
-    save();
-    FX.sound.phase(); FX.flash(0.3, '#3ee6b5'); FX.haptic([20, 40, 60]);
-    FX.banner('<small>PHASE BREAK</small>筋が決まった', 'stage');
-    setTimeout(() => {
-      const dot = $('hillDot'); const r = dot ? dot.getBoundingClientRect() : { left: innerWidth / 2, top: 200, width: 0, height: 0 };
-      FX.sparks(r.left + r.width / 2, r.top, 90, { colors: ['#3ee6b5', '#b5ffe9', '#ffffff'], speed: 14, confetti: 0.5 });
-      FX.ring(r.left + r.width / 2, r.top, { c: '#3ee6b5', max: 220 });
-    }, 700);
-  }
-
-  // ---------- PARKING（今は考えない） ----------
-  function parkAdd() {
-    const t = curTask(), inp = $('parkInput'), v = inp.value.trim(); if (!v || !t) return;
-    t.think.parks.push({ id: uid(), text: v, cls: null, lvl: null, at: Date.now() });
-    S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'park', taskId: t.id, text: v });
-    save();
-    // 頭の外へ飛んでいく
-    const r = inp.getBoundingClientRect(), to = $('parkN').getBoundingClientRect();
-    const ghost = document.createElement('div');
-    ghost.textContent = v;
-    Object.assign(ghost.style, { position: 'fixed', left: r.left + 16 + 'px', top: r.top + 10 + 'px', zIndex: 90, color: 'var(--ink)', fontSize: '14px', whiteSpace: 'nowrap', pointerEvents: 'none', transition: 'transform .6s cubic-bezier(.5,0,.3,1), opacity .6s', maxWidth: '60vw', overflow: 'hidden', textOverflow: 'ellipsis' });
-    document.body.appendChild(ghost);
-    requestAnimationFrame(() => { ghost.style.transform = `translate(${to.left - r.left - 16}px, ${to.top - r.top - 10}px) scale(.3)`; ghost.style.opacity = 0; });
-    setTimeout(() => { ghost.remove(); const n = $('parkN'); if (n) { n.textContent = t.think.parks.length; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); } FX.softGlow(to.left + to.width / 2, to.top + to.height / 2); }, 600);
-    inp.value = ''; FX.sound.park(); FX.haptic(6);
-    if (t.think.stage === 1) setTimeout(() => renderStagePanelOnly(t), 620);
-  }
-  function renderStagePanelOnly(t) {
-    if (curScreen !== 'doing') return;
-    const p = $('doingInner').querySelector('.panel'); if (!p) return;
-    const tmp = document.createElement('div'); tmp.innerHTML = stagePanel(t); p.replaceWith(tmp.firstElementChild);
-  }
-  function parkingSheet() {
-    const t = curTask(); if (!t) return;
-    const ps = t.think.parks;
-    const C = { main: '本編', appendix: '補足', stock: 'ストック' }, L = { s: '概要で十分', b: '根拠まで', d: '詳細まで' };
-    sheet(`<h2>今は考えない（${ps.length}）</h2>
-      <p class="sub">基準は一つ：<b>これ以上詳しく考えると、今回の結論が変わる？</b><br>変わらないなら補足かストックへ。補足は清書しなくていい。聞かれたら出せれば十分。</p>
-      ${ps.length ? ps.map((p) => `<div class="park-item"><div class="t"><span>${esc(p.text)}</span><button class="linkbtn" data-act="park-del" data-id="${p.id}">消す</button></div>
-        <div class="opts">${Object.entries(C).map(([k, v]) => `<button class="chip ${p.cls === k ? 'on' : ''}" data-act="park-cls" data-id="${p.id}" data-v="${k}">${v}</button>`).join('')}
-        <span class="sep"></span>${Object.entries(L).map(([k, v]) => `<button class="chip ${p.lvl === k ? 'on' : ''}" data-act="park-lvl" data-id="${p.id}" data-v="${k}">${v}</button>`).join('')}</div></div>`).join('')
-        : '<p class="sub">まだ何もない。浮かんだら下の欄に書いて退避。</p>'}
-      <div style="margin-top:18px"><button class="btn quiet" style="width:100%" data-act="sheet-close">作業に戻る</button></div>`);
-  }
-
   // ---------- STUCK（詰まった） ----------
   function stuckSheet() {
     const t = curTask(); if (!t) return;
-    const thinking = t.type === 'thinking' && t.think;
-    const opts = thinking ? [
-      ['🌀', '考えることが増えた', '論点を外に出して、どこまで考えるか決める', 'st-many'],
-      ['🧭', '何のためか分からなくなった', '目的と完成条件に戻る', 'st-goal'],
-      ['🪢', '話の筋が決まらない', '相手の状態から一つに決める', 'st-story'],
-      ['🛡', '反論が不安', '必要な検証か、不安かを切り分ける', 'st-defense'],
-      ['🏁', 'もう終えていい？', '完成条件を確かめる', 'finish'],
+    if (t.type === 'thinking' && CV.isV3(t)) return CV.stuck(t);
+    const opts = [
       ['🎮', '気分が乗らない', '30秒のミニゲームで切り替える', 'st-reset'],
-      ['☁', 'もう疲れた', '画面から離れて休む', 'st-rest'],
-    ] : [
-      ['🎮', '気分が乗らない', '30秒のミニゲームで切り替える', 'st-reset'],
-      ['🪨', '思ったより重い', 'ゴールを決めて思考タスクにする', 'go-think'],
+      ['🪨', '思ったより重い', '考える仕事として整理する', 'go-think'],
       ['☁', 'もう疲れた', '画面から離れて休む', 'st-rest'],
     ];
     sheet(`<h2>どこで詰まってる？</h2><p class="sub">当てはまるものを一つ。分類は厳密じゃなくていい。</p>
       <div class="opt-list">${opts.map(([ic, a, b, act]) => `<button class="opt" data-act="${act}"><span class="ic">${ic}</span><div>${a}<small>${b}</small></div></button>`).join('')}</div>`);
   }
-
-  function defenseSheet(step = 1) {
-    const views = {
-      1: `<h2>反論が不安</h2><p class="sub">その反論に答えがないと、<b>今回の判断が間違う</b>可能性がある？</p>
-        <div class="opt-list">
-          <button class="opt" data-act="df-1-yes"><span class="ic">🔍</span><div>ある<small>必要な検証として次の一手にする</small></div></button>
-          <button class="opt" data-act="df-1-no"><span class="ic">📎</span><div>ない<small>判断は変わらない</small></div></button>
-          <button class="opt" data-act="df-1-unk"><span class="ic">？</span><div>わからない<small>事実か予測かを分ける</small></div></button>
-        </div>`,
-      yes: `<h2>確かめることを一つ</h2><p class="sub">判断に関わるなら、検証は省かない。何を確かめる？</p>
-        <div class="field"><input id="dfVerify" placeholder="例：競合Aの価格を公式サイトで確認する"></div>
-        <button class="btn" style="width:100%" data-act="df-verify">次の一手にする</button>`,
-      no: `<h2>判断は変わらない</h2><p class="sub">聞かれたときに補足できれば十分？</p>
-        <div class="opt-list">
-          <button class="opt" data-act="df-appendix"><span class="ic">📎</span><div>十分<small>補足（Appendix）に退避する</small></div></button>
-          <button class="opt" data-act="df-practice"><span class="ic">🎙</span><div>答えられない自分が不安<small>対応のしかたを練習する</small></div></button>
-        </div>`,
-      appendix: `<h2>補足に退避</h2><p class="sub">その反論と、答えの手がかりを一行で。清書は不要。</p>
-        <div class="field"><input id="dfApx" placeholder="例：予算は？→ 概算レンジだけ示せればいい"></div>
-        <button class="btn" style="width:100%" data-act="df-apx-save">退避する</button>`,
-      unk: `<h2>事実？予測？</h2><p class="sub">その反論は、確認できる事実に基づいてる？ それとも「言われるかも」という予測？</p>
-        <div class="opt-list">
-          <button class="opt" data-act="df-1-yes"><span class="ic">🔍</span><div>事実に関わる<small>検証へ</small></div></button>
-          <button class="opt" data-act="df-1-no"><span class="ic">💭</span><div>予測<small>補足か練習へ</small></div></button>
-        </div>`,
-      practice: `<h2>答え方は4つで足りる</h2><p class="sub">全部に答えられることは、提出の条件じゃない。</p>
-        <div class="practice"><b>データ不足を突かれたら</b>「ここは事実、ここは仮説です」と分けて話す。</div>
-        <div class="practice"><b>反論が正しかったら</b>「その通りです。そこは修正します」と認識を直す。</div>
-        <div class="practice"><b>想定外の質問なら</b>「それで結論が変わるか」を一緒に確かめる。</div>
-        <div class="practice"><b>即答できないなら</b>「何を、いつまでに確認するか」を伝える。</div>
-        <div style="margin-top:16px"><button class="btn" style="width:100%" data-act="sheet-close">作業に戻る</button></div>`,
-    };
-    sheet(views[step]);
-  }
-
-  function goodEnoughSheet() {
-    const t = curTask(); if (!t) return;
-    const th = t.think;
-    const items = [...th.conds.map((c) => '完成条件：' + c), '結論と根拠を説明できる', '相手が判断・次の行動を取れる', '判断を左右する未検証のことが残っていない'];
-    sheet(`<h2>もう終えていい？</h2><p class="sub">満たしているものにチェック。未達があれば、そこだけに戻る。</p>
-      <div id="geList">${items.map((x, i) => `<label class="check"><input type="checkbox" data-i="${i}"><span>${esc(x)}</span></label>`).join('')}</div>
-      <p class="sub" style="margin-top:14px">「もっと良くできるかも」だけでは再開しない。提出・送付など実際に必要な作業は省かない。</p>
-      <div style="display:flex;flex-direction:column;gap:8px"><button class="btn" id="geGo" data-act="ge-go" disabled>終わらせる → 壊す</button><button class="btn ghost" id="geBack" data-act="ge-back">未達のところに戻る</button></div>`);
-    const upd = () => {
-      const cbs = [...$('geList').querySelectorAll('input')], all = cbs.every((c) => c.checked);
-      $('geGo').disabled = !all; $('geBack').classList.toggle('hidden', all);
-      if (all) FX.sound.tick();
-    };
-    $('geList').addEventListener('change', upd); upd();
-    $('geBack').onclick = () => {
-      const miss = [...$('geList').querySelectorAll('input')].filter((c) => !c.checked).map((c) => items[+c.dataset.i]);
-      if (miss[0]) t.next = '未達：' + miss[0].replace('完成条件：', '');
-      if (t.think.stage >= 4) t.think.stage = 3;
-      save(); closeSheet(); renderDoing();
-    };
-  }
-
   // 作業画面から一覧へ戻って、カードを壊す
   function finishFromDoing() {
     const t = curTask(); if (!t) return;
@@ -964,7 +728,7 @@
       <div class="ign-line" style="margin-bottom:10px">${esc((IG && IG.eventLine('reset')) || 'ここから、もう一度。')}</div>
       <div class="one display">一つだけ。</div>
       ${t ? `<div class="task">${esc(t.text)}</div>
-        <div class="nm"><input id="restartNext" value="${esc(t.next)}" placeholder="次の一手（例：結論を一文書く）" maxlength="80"></div>` : ''}
+        <div class="nm"><input id="restartNext" value="${esc(CV.isV3(t) ? CV.nextMove(t) : t.next)}" ${CV.isV3(t) ? 'readonly' : ''} placeholder="次の一手（例：結論を一文書く）" maxlength="80"></div>` : ''}
       <div class="btns">
         <button class="btn" data-act="rs-go">まずやってみる</button>
         <button class="btn ghost" data-act="rs-stuck">まだ詰まっている</button>
@@ -1128,12 +892,10 @@
       case 'carry-drop': S.tasks.filter((x) => x.status === 'open' && x.date < today()).forEach((x) => { x.status = 'dropped'; x.endKind = 'drop'; S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'drop', taskId: x.id, text: x.text }); }); save(); render(); break;
       case 'focus-add': input.focus(); break;
       case 'entry-close': show('today'); break;
-      case 'go': { const tk = et(); if (tk.type === 'thinking' && !tk.think) openDefine(tk); else launch(tk, false); break; }
-      case 'go5': { const tk = et(); if (tk.type === 'thinking' && !tk.think) openDefine(tk); else launch(tk, true); break; }
+      case 'go': case 'go5': { const tk = et(); if (tk.type === 'thinking') startThinking(tk, a === 'go5'); else launch(tk, a === 'go5'); break; }
       case 'go-think': {
         const tk = curScreen === 'doing' ? t : et();
-        closeSheet(); if (curScreen === 'doing') { pauseRun(); clearInterval(timerIv); }
-        entryId = tk.id; openDefine(tk); break;
+        closeSheet(); entryId = tk.id; startThinking(tk, false); break;
       }
       case 'end-done': fromEntry((tk, li) => destroyTask(tk, li, {})); break;
       case 'end-drop': fromEntry((tk, li) => dissolveTask(tk, li)); break;
@@ -1141,85 +903,15 @@
       case 'rel-to': { const d = b.dataset.d; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
       case 'rel-custom': { const d = $('relDate').value; if (!d || d <= today()) return; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
 
-      case 'df-app': document.querySelectorAll('#dfApp .chip').forEach((c) => c.classList.toggle('on', c === b)); break;
-      case 'define-back': { const tk = et(); if (run && run.id === tk.id) { show('doing'); resumeRun(); startTimer(); renderDoing(); } else openEntry(tk.id); break; }
-      case 'define-go': {
-        const tk = et(), goal = $('dfGoal').value.trim();
-        const conds = [...document.querySelectorAll('.dfCond')].map((i) => i.value.trim()).filter(Boolean);
-        if (!goal) { $('dfGoal').focus(); FX.shake($('define'), 1); return; }
-        if (!conds.length) { document.querySelector('.dfCond').focus(); FX.shake($('define'), 1); return; }
-        const app = document.querySelector('#dfApp .chip.on');
-        const prev = tk.think;
-        const isEdit = !!prev;
-        tk.type = 'thinking';
-        tk.think = { ...(prev || { stage: 0, story: null, parks: [], phase: 'think', link: '', goalChanges: [] }), goal, before: $('dfBefore').value.trim(), after: $('dfAfter').value.trim(), conds, nogo: $('dfNogo').value.trim(), appetite: app ? app.dataset.v : '決めない' };
-        if (isEdit) { tk.think.goalChanges = [...(prev.goalChanges || []), { at: Date.now(), reason: goalReason || '' }]; goalReason = null; }
-        save();
-        if (run && run.id === tk.id) { show('doing'); resumeRun(); startTimer(); renderDoing(); if (!isEdit || tk.think.stage === 0) clearStage(tk); }
-        else { openDoing(tk, false); if (tk.think.stage === 0) setTimeout(() => clearStage(tk), 350); }
-        break;
-      }
-      case 'goal-toggle': if (!e.target.closest('.linkbtn')) b.classList.toggle('open'); break;
-      case 'goal-edit':
-        sheet(`<h2>ゴールを変える理由は？</h2><p class="sub">「もっと良くできそう」だけなら、変えなくていい。</p><div class="opt-list">
-          ${['新しい重要な事実が出た', '前提が変わった', '重大なリスクに気づいた'].map((r) => `<button class="opt" data-act="goal-edit-go" data-r="${r}"><span class="ic">→</span><div>${r}</div></button>`).join('')}
-          <button class="opt" data-act="sheet-close"><span class="ic">✓</span><div>やっぱり、このまま進む</div></button></div>`);
-        break;
-      case 'goal-edit-go': goalReason = b.dataset.r; closeSheet(); pauseRun(); clearInterval(timerIv); entryId = t.id; openDefine(t); break;
-
-      case 'doing-back': pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break;
+      case 'doing-back': { if (t && CV.isV3(t)) t.think.ui.scroll = $('doing').scrollTop; pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
       case 'reset': startReset(S.lastGame || 'smash'); break;
-      case 'stage-clear': clearStage(t); break;
-      case 'story-pick': {
-        const p = STORIES.find((x) => x.k === b.dataset.k);
-        const old = t.think.story;
-        t.think.story = { k: p.k, steps: p.steps.map((l, i) => ({ label: l, text: old && old.k === p.k ? old.steps[i].text : '' })), locked: false };
-        save(); renderDoing(); FX.sound.tick(); break;
-      }
-      case 'story-lock': clearStage(t); break;
-      case 'story-copy': {
-        const txt = t.think.story.steps.map((x, i) => `${i + 1}. ${x.label}${x.text ? '：' + x.text : ''}`).join('\n');
-        navigator.clipboard && navigator.clipboard.writeText(txt).then(() => toast('構成をコピーした'), () => toast('コピーできなかった'));
-        break;
-      }
-      case 'link-open': break;
-      case 'back-think':
-        sheet(`<h2>考える段階に戻る？</h2><p class="sub">「もっと良い筋があるかも」だけなら、戻らなくていい。</p><div class="opt-list">
-          ${['新しい重要な事実が出た', '前提が変わった', '重大なリスクに気づいた'].map((r) => `<button class="opt" data-act="back-think-go" data-r="${r}"><span class="ic">↩</span><div>${r}</div></button>`).join('')}
-          <button class="opt" data-act="sheet-close"><span class="ic">→</span><div>やっぱり、このまま作る</div></button></div>`);
-        break;
-      case 'back-think-go':
-        t.think.stage = 2; t.think.phase = 'think'; if (t.think.story) t.think.story.locked = false;
-        (t.think.goalChanges ||= []).push({ at: Date.now(), reason: '思考に戻る：' + b.dataset.r });
-        save(); closeSheet(); renderDoing(3); FX.sound.tick(); break;
-      case 'park-open': parkingSheet(); break;
-      case 'park-del': t.think.parks = t.think.parks.filter((p) => p.id !== b.dataset.id); save(); parkingSheet(); renderStagePanelOnly(t); $('parkN').textContent = t.think.parks.length; break;
-      case 'park-cls': case 'park-lvl': {
-        const p = t.think.parks.find((x) => x.id === b.dataset.id), k = a === 'park-cls' ? 'cls' : 'lvl';
-        p[k] = p[k] === b.dataset.v ? null : b.dataset.v; save(); parkingSheet(); FX.sound.tick(); break;
-      }
       case 'stuck': stuckSheet(); break;
-      case 'st-many': parkingSheet(); break;
-      case 'st-goal': closeSheet(); { const g = document.querySelector('#doingInner .goal'); if (g) { g.classList.add('open'); $('doing').scrollTo({ top: 0, behavior: 'smooth' }); } } break;
-      case 'st-story':
-        closeSheet();
-        if (t.think.phase === 'make') { toast('筋はもう決まってる。新しい事実がなければ、そのまま作ろう'); }
-        else if (t.think.stage !== 2) { const from = t.think.stage; t.think.stage = 2; save(); renderDoing(from); }
-        break;
-      case 'st-defense': defenseSheet(1); break;
-      case 'df-1-yes': defenseSheet('yes'); setTimeout(() => $('dfVerify') && $('dfVerify').focus(), 350); break;
-      case 'df-1-no': defenseSheet('no'); break;
-      case 'df-1-unk': defenseSheet('unk'); break;
-      case 'df-practice': defenseSheet('practice'); break;
-      case 'df-appendix': defenseSheet('appendix'); setTimeout(() => $('dfApx') && $('dfApx').focus(), 350); break;
-      case 'df-verify': { const v = $('dfVerify').value.trim(); if (!v) return; t.next = '確認：' + v; save(); closeSheet(); renderDoing(); toast('次の一手にした'); break; }
-      case 'df-apx-save': { const v = $('dfApx').value.trim(); if (!v) return; t.think.parks.push({ id: uid(), text: v, cls: 'appendix', lvl: null, at: Date.now() }); S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'park', taskId: t.id, text: v }); save(); closeSheet(); renderDoing(); FX.sound.park(); toast('補足に退避した'); break; }
       case 'st-reset': case 'reset-menu': resetMenu(); break;
       case 'nudge-x': nudge = false; render(); break;
       case 'rs-pick-go': case 'rs-pick-5': {
         const p = pickOne(); if (!p) { show('today'); break; }
         entryId = p.id;
-        if (p.type === 'thinking' && !p.think) openDefine(p); else launch(p, a === 'rs-pick-5');
+        if (p.type === 'thinking') startThinking(p, a === 'rs-pick-5'); else launch(p, a === 'rs-pick-5');
         break;
       }
       case 'rs-list': show('today'); break;
@@ -1227,13 +919,12 @@
       case 'game': startReset(b.dataset.g); break;
       case 'st-rest': closeSheet(); openRest('doing'); break;
       case 'finish':
-        if (t.type === 'thinking' && t.think) goodEnoughSheet(); else finishFromDoing();
+        if (t.type === 'thinking' && CV.isV3(t)) CV.finish(t); else finishFromDoing();
         break;
       case 'ge-go': finishFromDoing(); break;
-      case 'ge-back': break;
 
-      case 'rs-go': { if (t && $('restartNext')) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); break; }
-      case 'rs-stuck': if (t && $('restartNext')) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); setTimeout(stuckSheet, 300); break;
+      case 'rs-go': { if (t && $('restartNext') && !CV.isV3(t)) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); break; }
+      case 'rs-stuck': if (t && $('restartNext') && !CV.isV3(t)) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); setTimeout(stuckSheet, 300); break;
       case 'rs-rest': openRest('restart'); break;
       case 'rest-back': if (restReturn === 'restart') openRestart(); else backToDoing(); break;
 
@@ -1260,7 +951,6 @@
       case 'sheet-close': closeSheet(); break;
     }
   });
-  let goalReason = null;
 
   function backToDoing() {
     if (!gameFrom && !curTask()) { show('today'); return; }
@@ -1290,6 +980,9 @@
     IG = IgniteEngine({ S: () => S, saveLocal, sheet, closeSheet, toast, esc, reopenSettings: () => settingsSheet() });
     IG.mount($('ign'));
   }
+  CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(),
+    refresh: () => { if (curScreen === 'doing' && CV.isV3(curTask())) renderDoing(); } });
+  if (S.tasks.reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
   if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
   autosize();
 })();
