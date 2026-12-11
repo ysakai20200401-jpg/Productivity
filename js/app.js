@@ -100,6 +100,7 @@
   const openKids = (id) => kids(id).filter((x) => x.status === 'open');
   const todayLog = (kind) => S.log.filter((l) => l.date === today() && (!kind || l.kind === kind));
   const task = (id) => S.tasks.find((t) => t.id === id);
+  const kills = () => todayLog('done').filter((l) => !l.sub).length; // 親を1件として数える。サブタスクは進捗
 
   // 前のプロトタイプ（今日の分）を一度だけ取り込む
   if (!S.imported) {
@@ -147,7 +148,7 @@
     const openR = rt.filter((t) => t.status === 'open').length;
     $('date').textContent = jpDate(today()) + (d.round > 1 ? `　ROUND ${d.round}` : '');
     $('remain').innerHTML = `${openR}<small>/${rt.length}</small>`;
-    $('kills').textContent = todayLog('done').length;
+    $('kills').textContent = kills();
     // ゴールへの距離
     const next = nextTask();
     $('dots').innerHTML = rt.map((t) => `<i class="${t.status !== 'open' ? 'on' : next && t.id === next.id ? 'next' : ''}"></i>`).join('');
@@ -173,7 +174,7 @@
         const adding = subOpenFor === t.id;
         const subs = ok.length || adding ? `<ul class="subs">${ok.map((k) => `<li class="card sub ${fresh.has(k.id) ? '' : 'nofx'}" data-id="${k.id}" tabindex="0" style="--r:${(k.r / 2).toFixed(2)}deg">
             <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="txt">${esc(k.text)}</span></div></li>`).join('')}
-            ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"></li>` : ''}</ul>` : '';
+            ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"><button class="linkbtn" data-act="sub-builder" data-id="${t.id}">ゴールから考える</button></li>` : ''}</ul>` : '';
         return `<li class="group" data-gid="${t.id}"><div class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''} ${ripe ? 'ripe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
           ${isNext ? '<span class="tag">NEXT</span>' : ''}
           <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}</span>${kind}${subChip}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
@@ -511,14 +512,14 @@
     requestAnimationFrame(() => { li.classList.add('collapse'); setTimeout(cb, 330); });
   }
   function popCounters() {
-    const k = $('kills'); k.textContent = todayLog('done').length; k.classList.remove('pop'); void k.offsetWidth; k.classList.add('pop');
+    const k = $('kills'); k.textContent = kills(); k.classList.remove('pop'); void k.offsetWidth; k.classList.add('pop');
     const rt = roundTasks(); $('remain').innerHTML = `${rt.filter((t) => t.status === 'open').length}<small>/${rt.length}</small>`;
   }
 
   function endTask(t, kind, extra = {}) {
     const snap = JSON.stringify(t);
     const ks = t.parent ? [] : openKids(t.id), kSnaps = ks.map((k) => JSON.stringify(k));
-    const entry = { id: uid(), at: Date.now(), date: today(), kind, taskId: t.id, text: t.text, ...extra };
+    const entry = { id: uid(), at: Date.now(), date: today(), kind, taskId: t.id, text: t.text, ...(t.parent ? { sub: true } : {}), ...extra };
     if (kind === 'done') { t.status = 'done'; t.endKind = 'done'; }
     if (kind === 'drop') { t.status = 'dropped'; t.endKind = 'drop'; }
     if (kind === 'release') { t.date = extra.to; t.round = 1; t.releasedFrom = today(); t.endKind = null; }
@@ -571,17 +572,18 @@
   let entryId = null;
   function openEntry(id) {
     const t = task(id); if (!t) return; entryId = id;
-    if (t.think && !CV.isV3(t)) { CV.migrate(t); save(); }
-    const th = CV.isV3(t) ? t.think : null;
-    const main = t.type === 'thinking' && th
-      ? `${CV.commandHTML(t, true)}
-         <button class="btn" data-act="go">作業を始める</button>
+    if (CV.migrate(t)) save();
+    const th = CV.isThink(t) ? t.think : null;
+    const resume = t.parent ? '' : CV.entryHTML(t);
+    const main = resume || th || t.parent
+      ? `${resume}
+         <button class="btn" data-act="go">${resume ? '続きから始める' : '作業を始める'}</button>
          <button class="btn ghost" data-act="go5">まず5分だけ</button>`
       : `<button class="btn" data-act="go">はじめる</button>
          <button class="btn ghost" data-act="go5">まず5分だけ</button>
-         <button class="btn ghost" data-act="go-think">考える仕事として始める<br><small style="font-weight:400;color:var(--muted)">ゴール → 吐き出す → まとめる → 決める → 作る</small></button>`;
+         <button class="btn ghost" data-act="go-think">考える仕事として始める<br><small style="font-weight:400;color:var(--muted)">ゴール → 吐き出す → まとめる → 決める → 動かす</small></button>`;
     $('entryInner').innerHTML = `
-      <div class="label">${t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}${th ? ` ${th.stage + 1}/5` : ''}</div>
+      <div class="label">${t.parent ? 'MISSION' : t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}</div>
       ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
       ${IG && IG.eventLine('start') ? `<div class="ign-line">${esc(IG.eventLine('start'))}</div>` : ''}
@@ -590,7 +592,7 @@
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
         <button class="btn quiet small" data-act="end-drop">やめる</button>
         <button class="btn quiet small" data-act="end-release">延期する</button>
-        ${t.parent ? '' : '<button class="btn quiet small" data-act="sub-from-entry">サブタスクに分ける</button>'}
+        ${t.parent ? '' : `<button class="btn quiet small" data-act="sub-from-entry">${kids(t.id).length ? 'ミッションを足す' : 'ミッションに分ける'}</button>`}
       </div>
       <p style="color:#4b4b52;font-size:12px;margin-top:22px">一覧でカードを長押し / 横スワイプでも壊せる</p>`;
     streaks.classList.remove('go');
@@ -606,8 +608,13 @@
   // ================= 思考タスク（CONVERGE ENGINE：js/converge.js） =================
   function startThinking(t, five) {
     CV.init(t); save();
-    if (run && run.id === t.id) { renderDoing(); return; }
+    if (run && run.id === t.id) { show('doing'); renderDoing(); return; }
     launch(t, five);
+  }
+  // サブタスク（ミッション）は親の取り組み画面で開く
+  function startTask(tk, five) {
+    if (tk.parent && task(tk.parent)) { const R = task(tk.parent); Object.assign(CV.focus(R), { mid: tk.id, view: null }); save(); entryId = R.id; return launch(R, five); }
+    launch(tk, five);
   }
   // ================= NOW DOING =================
   let run = null; // { id, seg: 開始時刻|null, five: 終了時刻|null }
@@ -616,7 +623,7 @@
     if (!t.startedAt) t.startedAt = Date.now();
     run = { id: t.id, seg: Date.now(), five: five ? Date.now() + 5 * 60000 : null };
     save(); show('doing'); renderDoing(); startTimer();
-    if (CV.isV3(t)) requestAnimationFrame(() => { $('doing').scrollTop = t.think.ui.scroll || 0; });
+    CV.enter(t);
   }
   function curTask() { return run && task(run.id); }
   function pauseRun() { const t = curTask(); if (run && run.seg && t) { t.work += Date.now() - run.seg; run.seg = null; save(); } }
@@ -646,37 +653,13 @@
 
   function renderDoing() {
     const t = curTask(); if (!t) return;
-    if (t.think && !CV.isV3(t)) { CV.migrate(t); save(); }
-    const thinking = t.type === 'thinking' && CV.isV3(t);
-    document.body.dataset.mood = thinking ? (t.think.stage === 4 ? 'make' : 'think') : 'make';
-    let html = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><div class="timer" id="timer"></div><button class="reset-btn" data-act="reset" title="気分を切り替えるミニゲーム">RESET</button></div>`;
-    html += `<div class="phase">${thinking ? 'THINKING — 考えるほど、次の行動が明確になる' : 'NOW DOING'}</div>`;
-    html += `<h1 class="doing-title display">${esc(t.text)}</h1>`;
-    if (thinking) html += CV.mainHTML(t);
-    else {
-      html += `<div class="next-move"><span class="k">次の一手</span><input id="nextInput" value="${esc(t.next)}" placeholder="例：最初の1行を書く" maxlength="80"></div>`;
-      html += `<div class="panel"><h3>GO</h3><div class="q">やることは一つ。終わったら「完成した」で壊しに行く。</div>
-        <div class="note">思っていたより重い仕事だったら → <button class="linkbtn" data-act="go-think">考える仕事として整理する</button></div></div>`;
-    }
-    $('doingInner').innerHTML = html;
-    if (thinking) { $('dockInner').innerHTML = CV.dockHTML(t); CV.bind(t); }
-    else {
-      $('dockInner').innerHTML = `<div class="acts"><button class="btn ghost" data-act="stuck">詰まった</button><button class="btn" data-act="finish">完成した</button></div>`;
-      const ni = $('nextInput'); ni.addEventListener('input', () => { t.next = ni.value; save(); });
-    }
+    CV.render(t);
     tickTimer();
   }
   // ---------- STUCK（詰まった） ----------
   function stuckSheet() {
     const t = curTask(); if (!t) return;
-    if (t.type === 'thinking' && CV.isV3(t)) return CV.stuck(t);
-    const opts = [
-      ['🎮', '気分が乗らない', '30秒のミニゲームで切り替える', 'st-reset'],
-      ['🪨', '思ったより重い', '考える仕事として整理する', 'go-think'],
-      ['☁', 'もう疲れた', '画面から離れて休む', 'st-rest'],
-    ];
-    sheet(`<h2>どこで詰まってる？</h2><p class="sub">当てはまるものを一つ。分類は厳密じゃなくていい。</p>
-      <div class="opt-list">${opts.map(([ic, a, b, act]) => `<button class="opt" data-act="${act}"><span class="ic">${ic}</span><div>${a}<small>${b}</small></div></button>`).join('')}</div>`);
+    return CV.stuck(t);
   }
   // 作業画面から一覧へ戻って、カードを壊す
   function finishFromDoing() {
@@ -729,7 +712,7 @@
       <div class="ign-line" style="margin-bottom:10px">${esc((IG && IG.eventLine('reset')) || 'ここから、もう一度。')}</div>
       <div class="one display">一つだけ。</div>
       ${t ? `<div class="task">${esc(t.text)}</div>
-        <div class="nm"><input id="restartNext" value="${esc(CV.isV3(t) ? CV.nextMove(t) : t.next)}" ${CV.isV3(t) ? 'readonly' : ''} placeholder="次の一手（例：結論を一文書く）" maxlength="80"></div>` : ''}
+        <div class="nm"><input id="restartNext" value="${esc(CV.nextMove(t))}" ${CV.nextMove(t) !== (t.next || '') ? 'readonly' : ''} placeholder="次の一手（例：結論を一文書く）" maxlength="80"></div>` : ''}
       <div class="btns">
         <button class="btn" data-act="rs-go">まずやってみる</button>
         <button class="btn ghost" data-act="rs-stuck">まだ詰まっている</button>
@@ -791,7 +774,7 @@
     showClosed(true);
   }
   function showClosed(animate) {
-    const c = (k) => todayLog(k).length;
+    const c = (k) => (k === 'done' ? kills() : todayLog(k).length);
     document.body.dataset.mood = 'close';
     $('closedInner').innerHTML = `
       <div class="lbl">DAY CLOSED</div>
@@ -889,11 +872,12 @@
       }
       case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; openKids(tk.id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
       case 'sub-open': openSubInput(b.dataset.id); break;
-      case 'sub-from-entry': { const id = entryId; show('today'); openSubInput(id); break; }
+      case 'sub-from-entry': CV.builder(et(), 'list'); break;
+      case 'sub-builder': subOpenFor = null; CV.builder(task(b.dataset.id), 'list'); break;
       case 'carry-drop': S.tasks.filter((x) => x.status === 'open' && x.date < today()).forEach((x) => { x.status = 'dropped'; x.endKind = 'drop'; S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'drop', taskId: x.id, text: x.text }); }); save(); render(); break;
       case 'focus-add': input.focus(); break;
       case 'entry-close': show('today'); break;
-      case 'go': case 'go5': { const tk = et(); if (tk.type === 'thinking') startThinking(tk, a === 'go5'); else launch(tk, a === 'go5'); break; }
+      case 'go': case 'go5': startTask(et(), a === 'go5'); break;
       case 'go-think': {
         const tk = curScreen === 'doing' ? t : et();
         closeSheet(); entryId = tk.id; startThinking(tk, false); break;
@@ -904,7 +888,7 @@
       case 'rel-to': { const d = b.dataset.d; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
       case 'rel-custom': { const d = $('relDate').value; if (!d || d <= today()) return; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
 
-      case 'doing-back': { if (t && CV.isV3(t)) t.think.ui.scroll = $('doing').scrollTop; pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
+      case 'doing-back': { if (t) CV.leave(t); pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
       case 'reset': startReset(S.lastGame || 'smash'); break;
       case 'stuck': stuckSheet(); break;
       case 'st-reset': case 'reset-menu': resetMenu(); break;
@@ -912,7 +896,7 @@
       case 'rs-pick-go': case 'rs-pick-5': {
         const p = pickOne(); if (!p) { show('today'); break; }
         entryId = p.id;
-        if (p.type === 'thinking') startThinking(p, a === 'rs-pick-5'); else launch(p, a === 'rs-pick-5');
+        startTask(p, a === 'rs-pick-5');
         break;
       }
       case 'rs-list': show('today'); break;
@@ -920,12 +904,12 @@
       case 'game': startReset(b.dataset.g); break;
       case 'st-rest': closeSheet(); openRest('doing'); break;
       case 'finish':
-        if (t.type === 'thinking' && CV.isV3(t)) CV.finish(t); else finishFromDoing();
+        if (!CV.isThink(t) && !kids(t.id).length) finishFromDoing(); else CV.finish(t);
         break;
       case 'ge-go': finishFromDoing(); break;
 
-      case 'rs-go': { if (t && $('restartNext') && !CV.isV3(t)) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); break; }
-      case 'rs-stuck': if (t && $('restartNext') && !CV.isV3(t)) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); setTimeout(stuckSheet, 300); break;
+      case 'rs-go': { if (t && $('restartNext') && !$('restartNext').readOnly) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); break; }
+      case 'rs-stuck': if (t && $('restartNext') && !$('restartNext').readOnly) { t.next = $('restartNext').value.trim(); save(); } backToDoing(); setTimeout(stuckSheet, 300); break;
       case 'rs-rest': openRest('restart'); break;
       case 'rest-back': if (restReturn === 'restart') openRestart(); else backToDoing(); break;
 
@@ -982,8 +966,23 @@
     IG.mount($('ign'));
   }
   CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(),
-    refresh: () => { if (curScreen === 'doing' && CV.isV3(curTask())) renderDoing(); } });
-  if (S.tasks.reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
+    refresh: () => { if (curScreen === 'doing' && curTask()) renderDoing(); },
+    kids: (id) => kids(id), task: (id) => task(id), show: (n) => show(n),
+    addKid(R, o) {
+      const { first, ...f } = o, k = Object.assign(newTask(String(f.text || '').slice(0, 80)), f, { parent: R.id, date: R.date, round: R.round });
+      const ks = kids(R.id), fo = ks.find((x) => x.status === 'open');
+      k.ord = first && fo ? (fo.ord ?? fo.createdAt) - 1 : ks.length ? (ks[ks.length - 1].ord ?? ks[ks.length - 1].createdAt) + 1 : Date.now();
+      S.tasks.push(k); fresh.add(k.id); return k;
+    },
+    completeKid(k) { k.status = 'done'; k.endKind = 'done'; k.endedAt = Date.now(); S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'done', taskId: k.id, text: k.text, sub: true }); },
+    dropKid(k, reason) { k.status = 'dropped'; k.endKind = 'drop'; k.dropReason = reason; k.endedAt = Date.now(); S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'drop', taskId: k.id, text: k.text, sub: true, reason }); },
+    reopenKid(k) { k.status = 'open'; k.endKind = null; k.endedAt = null; S.log = S.log.filter((l) => !(l.taskId === k.id && l.date === today() && (l.kind === 'done' || l.kind === 'drop'))); },
+    setOrder(ids) { ids.forEach((id, i) => { const k = task(id); if (k) k.ord = i; }); },
+    pause: () => pauseRun(), resume: () => { resumeRun(); startTimer(); },
+    launch(R) { if (run && run.id === R.id) { show('doing'); renderDoing(); CV.enter(R); } else { entryId = R.id; launch(R, false); } },
+    backToDoing: () => backToDoing(),
+    startThinking: (R) => startThinking(R, false) });
+  if (S.tasks.filter((t) => !t.parent).reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
   if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
   autosize();
 })();
