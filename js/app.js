@@ -138,12 +138,14 @@
   const list = $('list');
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
+  let IG = null; // IGNITION ENGINE（応援・名言）
+  let afterReset = false;
   // 一覧で3分なにも触らなければ、ミニゲームをそっと勧める
   let nudge = false, idleT = 0;
   function armIdle() {
     clearTimeout(idleT);
     idleT = setTimeout(() => {
-      if (curScreen === 'today' && !nudge && openToday().length && !day().closed && !document.querySelector('.dragging')) { nudge = true; render(); }
+      if (curScreen === 'today' && !nudge && openToday().length && !day().closed && !document.querySelector('.dragging')) { nudge = true; render(); IG && IG.event('stuck'); }
     }, 3 * 60000);
   }
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, armIdle, { passive: true }));
@@ -239,6 +241,7 @@
     lines.forEach((l) => { const t = newTask(l.slice(0, 80)); S.tasks.push(t); fresh.add(t.id); });
     input.value = ''; autosize(); save(); render();
     FX.sound.add(); FX.haptic(8);
+    IG && IG.event(lines.some((l) => /曲|作曲|音楽|デザイン|作品|創作|描く|絵|脚本|小説|動画/.test(l)) ? 'creative' : 'add');
   }
 
   // ---------- 直接操作：長押しで圧力→亀裂→破裂 / 横スワイプで切断 ----------
@@ -492,7 +495,13 @@
       popCounters();
       if (!willAll) FX.banner(pick(HITS), 'hit');
     }, 140);
-    setTimeout(() => collapse(li, () => { render(); if (willAll) allClear(); }), 600);
+    setTimeout(() => collapse(li, () => {
+      render(); if (willAll) allClear();
+      // 節目の言葉：ALL CLEAR / 残り一つ / 半分 / 最初の一つ
+      const r2 = roundTasks(), dn = r2.filter((x) => x.status === 'done').length, op = r2.filter((x) => x.status === 'open').length;
+      const ev = willAll ? 'allclear' : op === 1 && r2.length > 1 ? 'last' : r2.length >= 4 && dn === Math.ceil(r2.length / 2) ? 'half' : dn === 1 ? 'first' : null;
+      if (ev && IG) IG.event(ev);
+    }), 600);
   }
   function dissolveTask(t, li) {
     if (!li || li.dataset.dying) return; li.dataset.dying = '1';
@@ -556,6 +565,8 @@
   const SCREENS = ['entry', 'define', 'doing', 'game', 'restart', 'rest', 'closed'];
   function show(name) {
     curScreen = name;
+    if (IG) IG.setScreen(name);
+    if (name === 'today' && afterReset) { afterReset = false; setTimeout(() => IG && IG.event('reset'), 80); }
     SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
     $('dock').classList.toggle('hidden', name !== 'doing');
     $('foot').classList.toggle('hidden', name !== 'today');
@@ -581,6 +592,7 @@
       <div class="label">${t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}${th ? ` ${Math.min(5, th.stage + 1)}/5` : ''}</div>
       ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
+      ${IG && IG.eventLine('start') ? `<div class="ign-line">${esc(IG.eventLine('start'))}</div>` : ''}
       <div class="main">${main}</div>
       <div class="ends">
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
@@ -921,7 +933,7 @@
     pauseRun(); closeSheet();
     if (t) { (t.resets ||= []).push(Date.now()); save(); }
     S.lastGame = game; save();
-    gameFrom = t ? t.id : null; nudge = false;
+    gameFrom = t ? t.id : null; nudge = false; afterReset = true;
     show('game'); document.body.dataset.mood = 'today';
     FX.audio();
     Games.start(game, onGameEnd);
@@ -949,7 +961,7 @@
     const suggest = t && recent >= 3 && !t.resetSuggested;
     if (suggest) { t.resetSuggested = true; save(); }
     $('restartInner').innerHTML = `
-      <div style="color:var(--muted);font-size:13px;letter-spacing:.2em;margin-bottom:10px">ここから、もう一度。</div>
+      <div class="ign-line" style="margin-bottom:10px">${esc((IG && IG.eventLine('reset')) || 'ここから、もう一度。')}</div>
       <div class="one display">一つだけ。</div>
       ${t ? `<div class="task">${esc(t.text)}</div>
         <div class="nm"><input id="restartNext" value="${esc(t.next)}" placeholder="次の一手（例：結論を一文書く）" maxlength="80"></div>` : ''}
@@ -965,7 +977,7 @@
     document.body.dataset.mood = 'make';
     const p = pickOne(), par = p && p.parent ? task(p.parent) : null;
     $('restartInner').innerHTML = `
-      <div style="color:var(--muted);font-size:13px;letter-spacing:.2em;margin-bottom:10px">ここから、もう一度。</div>
+      <div class="ign-line" style="margin-bottom:10px">${esc((IG && IG.eventLine('reset')) || 'ここから、もう一度。')}</div>
       <div class="one display">一つだけ。</div>
       ${p ? `<div class="task">${par ? `「${esc(par.text)}」の、まずこれ` : '次はこれ'}</div>
         <div class="pick">${esc(p.text)}</div>
@@ -1019,6 +1031,7 @@
     $('closedInner').innerHTML = `
       <div class="lbl">DAY CLOSED</div>
       <h2 class="display">おつかれさま。</h2>
+      ${IG && IG.eventLine('closed') ? `<p class="ign-line" style="margin:-6px 0 18px">${esc(IG.eventLine('closed'))}</p>` : ''}
       <div class="sum"><div><b>${c('done')}</b>壊した</div><div><b>${c('drop')}</b>手放した</div><div><b>${c('release')}</b>回した</div><div><b>${c('park')}</b>切り離した論点</div></div>
       <div class="disc"><input id="discInput" placeholder="今日の発見（任意）例：論点を3つ切り離せた" maxlength="120"></div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-act="disc-save">残す</button><button class="btn ghost" data-act="reopen">もう少しやる</button></div>`;
@@ -1035,10 +1048,12 @@
   function sheet(html) {
     $('sheetInner').innerHTML = '<div class="grab"></div>' + html;
     $('sheet').classList.remove('hidden'); $('sheetBack').classList.remove('hidden');
+    if (IG) IG.setSheet(true);
     requestAnimationFrame(() => { $('sheet').classList.add('show'); $('sheetBack').classList.add('show'); });
   }
   function closeSheet() {
     $('sheet').classList.remove('show'); $('sheetBack').classList.remove('show');
+    if (IG) IG.setSheet(false);
     setTimeout(() => { if (!$('sheet').classList.contains('show')) { $('sheet').classList.add('hidden'); $('sheetBack').classList.add('hidden'); } }, 320);
   }
   $('sheetBack').addEventListener('click', closeSheet);
@@ -1090,6 +1105,7 @@
       <div class="seg">${[['quiet', '静か'], ['std', '標準'], ['loud', '派手']].map(([k, v]) => `<button class="${s.intensity === k ? 'on' : ''}" data-act="set-int" data-v="${k}">${v}</button>`).join('')}</div>
       ${tg('sound', '効果音')}${tg('vibe', '振動', '対応している端末のみ')}${tg('shake', '画面の揺れ')}
       <p class="sub" style="margin-top:14px">端末の「視差効果を減らす」設定がオンなら、動きと点滅は自動で弱くなる。${FX.cfg.reduced ? '（現在オン）' : ''}</p>
+      ${IG ? IG.settingsHTML() : ''}
       <button class="btn quiet" style="width:100%" data-act="sheet-close">閉じる</button>`);
   }
 
@@ -1248,6 +1264,7 @@
 
   function backToDoing() {
     if (!gameFrom && !curTask()) { show('today'); return; }
+    afterReset = false;
     show('doing'); resumeRun(); startTimer(); renderDoing();
   }
 
@@ -1269,6 +1286,10 @@
   setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (curScreen === 'today' || curScreen === 'closed') show('today'); } }, 30000);
 
   // ================= boot =================
-  if (day().closed) showClosed(false); else show('today');
+  if (window.IgniteEngine) {
+    IG = IgniteEngine({ S: () => S, saveLocal, sheet, closeSheet, toast, esc, reopenSettings: () => settingsSheet() });
+    IG.mount($('ign'));
+  }
+  if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
   autosize();
 })();
