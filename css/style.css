@@ -430,3 +430,45 @@ body.desktop-app .screen .inner { padding-top: 44px; }
 body.desktop-app #game .ghud { top: 40px; }
 body.desktop-app #entry .close { top: 40px; }
 #btnInstall { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- 並び替え・サブタスク ---------- */
+#list > .group { list-style: none; position: relative; }
+.card .grip {
+  flex-shrink: 0; align-self: stretch; display: flex; align-items: center; justify-content: center;
+  width: 22px; margin: -18px 0 -18px -12px; font-size: 18px; line-height: 1; color: #b3ab9b;
+  cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.card .grip:hover { color: #6d675c; }
+.card .subbtn {
+  flex-shrink: 0; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: 50%;
+  background: transparent; color: #a39b8b; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.card .subbtn:hover, .card .subbtn:focus-visible { background: rgba(0, 0, 0, .07); color: #222; outline: none; }
+.card .kind.sub { background: #2a2620; color: #e8dcc0; }
+.card .kind.sub.ripe { background: var(--accent); color: #111; }
+.card.ripe { box-shadow: 0 5px 0 #b9b2a3, 0 0 0 2px var(--accent2), 0 10px 30px rgba(255, 210, 63, .25); }
+
+.subs { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0 30px; position: relative; }
+.subs::before { content: ""; position: absolute; left: -16px; top: -10px; bottom: 18px; border-left: 2px dashed #3b3a40; }
+.card.sub {
+  font-size: clamp(15px, 3.4vw, 17px); padding: 11px 14px; background: #dcd6c9;
+  box-shadow: 0 3px 0 #aaa395, 0 6px 14px rgba(0, 0, 0, .3);
+}
+.card.sub::before { content: ""; position: absolute; left: -16px; top: 50%; width: 12px; border-top: 2px dashed #3b3a40; }
+.card.sub .grip { margin: -11px 0 -11px -8px; font-size: 16px; }
+.card.sub .press-meter { height: 3px; }
+.subadd input {
+  width: 100%; background: transparent; border: 0; border-bottom: 2px dashed #4a4950; color: var(--ink);
+  font: inherit; font-size: 16px; padding: 8px 2px; outline: none;
+}
+.subadd input:focus { border-bottom-color: var(--accent); }
+.subadd input::placeholder { color: #55545b; }
+
+/* ドラッグ中 */
+.dragging { z-index: 20; position: relative; transition: none !important; }
+.dragging.card, .dragging > .card { animation: none !important; box-shadow: 0 5px 0 #b9b2a3, 0 18px 40px rgba(0, 0, 0, .55), 0 0 0 2px var(--accent) !important; cursor: grabbing; }
+.dragging .grip { cursor: grabbing; color: var(--accent); }
+body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+
+#entry .parentof { color: var(--muted); font-size: 13px; margin: -4px 0 10px; }
+@media (hover: none) { .card .grip { width: 28px; color: #9f9888; } }

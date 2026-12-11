@@ -71,7 +71,7 @@
   }
   function softRefresh() {
     if (typeof curScreen === 'undefined') return;
-    if (curScreen === 'today') { if (day().closed) showClosed(false); else if (!list.querySelector('.pressing,[data-dying]')) render(); }
+    if (curScreen === 'today') { if (day().closed) showClosed(false); else if (!list.querySelector('.pressing,[data-dying],.dragging') && !(document.activeElement && document.activeElement.id === 'subInput')) render(); }
     else if (curScreen === 'closed' && !day().closed) show('today');
   }
   function setSync(st) {
@@ -92,8 +92,12 @@
     } catch (e) { clearTimeout(tm); setSync('off'); }
   })();
   function day() { const t = today(); return (S.days[t] ||= { round: 1, closed: false, nextId: null }); }
-  const openToday = () => S.tasks.filter((t) => t.date === today() && t.status === 'open');
-  const roundTasks = () => S.tasks.filter((t) => t.date === today() && t.round === day().round && t.endKind !== 'release');
+  // 並び順：ord（無ければ作成時刻）。サブタスクは parent に親の id を持つ（1段まで）
+  const byOrd = (a, b) => (a.ord ?? a.createdAt) - (b.ord ?? b.createdAt);
+  const openToday = () => S.tasks.filter((t) => !t.parent && t.date === today() && t.status === 'open').sort(byOrd);
+  const roundTasks = () => S.tasks.filter((t) => !t.parent && t.date === today() && t.round === day().round && t.endKind !== 'release').sort(byOrd);
+  const kids = (id) => S.tasks.filter((x) => x.parent === id).sort(byOrd);
+  const openKids = (id) => kids(id).filter((x) => x.status === 'open');
   const todayLog = (kind) => S.log.filter((l) => l.date === today() && (!kind || l.kind === kind));
   const task = (id) => S.tasks.find((t) => t.id === id);
 
@@ -133,6 +137,7 @@
   // ================= TODAY =================
   const list = $('list');
   let fresh = new Set();
+  let subOpenFor = null; // サブタスク入力欄を開いている親
 
   function render() {
     if (curScreen === 'today') document.body.dataset.mood = 'today';
@@ -159,13 +164,24 @@
         const kind = t.type === 'thinking'
           ? `<span class="kind ${t.think && t.think.phase === 'make' ? 'stage' : ''}">${t.think ? (t.think.phase === 'make' ? '作る' : '思考') + ' ' + Math.min(5, t.think.stage + 1) + '/5' : '思考'}</span>`
           : t.work > 60000 ? `<span class="kind">▶ ${Math.round(t.work / 60000)}分</span>` : '';
-        return `<li class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
+        const ks = kids(t.id), ok = ks.filter((k) => k.status === 'open');
+        const ripe = ks.length > 0 && !ok.length;
+        const subChip = ks.length ? `<span class="kind sub ${ripe ? 'ripe' : ''}">${ripe ? '本体を壊せ' : `サブ ${ks.length - ok.length}/${ks.length}`}</span>` : '';
+        const adding = subOpenFor === t.id;
+        const subs = ok.length || adding ? `<ul class="subs">${ok.map((k) => `<li class="card sub ${fresh.has(k.id) ? '' : 'nofx'}" data-id="${k.id}" tabindex="0" style="--r:${(k.r / 2).toFixed(2)}deg">
+            <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="txt">${esc(k.text)}</span></div></li>`).join('')}
+            ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"></li>` : ''}</ul>` : '';
+        return `<li class="group" data-gid="${t.id}"><div class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''} ${ripe ? 'ripe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
           ${isNext ? '<span class="tag">NEXT</span>' : ''}
-          <div class="row"><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}</span>${kind}</div>
-        </li>`;
+          <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}</span>${kind}${subChip}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
+        </div>${subs}</li>`;
       }).join('');
       list.querySelectorAll('.card').forEach((li) => attachPress(li, task(li.dataset.id)));
+      list.querySelectorAll('[data-grip]').forEach((h) => h.addEventListener('pointerdown', gripDown));
+      const si = $('subInput');
+      if (si) bindSubInput(si);
     }
+    if (!open.some((t) => t.id === subOpenFor)) subOpenFor = null;
     fresh.clear();
 
     // ラウンド終了後
@@ -189,7 +205,7 @@
   }
 
   function renderCarry() {
-    const old = S.tasks.filter((t) => t.status === 'open' && t.date < today());
+    const old = S.tasks.filter((t) => !t.parent && t.status === 'open' && t.date < today());
     $('carry').innerHTML = old.length ? `<div class="carry">前の日の残り ${old.length}件。今日もやるものだけ選んで入れる（自動では入れない）。
       <div class="row">${old.slice(0, 8).map((t) => `<button class="chip" data-act="carry" data-id="${t.id}">＋ ${esc(t.text)}</button>`).join('')}
       <button class="linkbtn" data-act="carry-drop">残りは手放す</button></div></div>` : '';
@@ -231,7 +247,7 @@
     };
     li.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (li.dataset.dying) return;
+      if (li.dataset.dying || e.target.closest('[data-grip],button,input')) return;
       const r = li.getBoundingClientRect();
       st = { x: e.clientX, y: e.clientY, t0: performance.now(), mode: 'press', cx: e.clientX, cy: e.clientY };
       try { li.setPointerCapture(e.pointerId); } catch (err) {}
@@ -289,9 +305,121 @@
     });
     li.addEventListener('pointercancel', () => st && springBack());
     li.addEventListener('keydown', (e) => {
+      if (e.target !== li) return;
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveBy(t, e.key === 'ArrowUp' ? -1 : 1); return; }
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEntry(t.id); }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); destroyTask(t, li, {}); }
     });
+  }
+
+  // ---------- 並び替え：つまみ（⠿）をドラッグ ----------
+  function reorder(ids, top) {
+    const ts = ids.map(task).filter(Boolean);
+    const vals = ts.map((x) => x.ord ?? x.createdAt).sort((a, b) => a - b);
+    for (let i = 1; i < vals.length; i++) if (vals[i] <= vals[i - 1]) vals[i] = vals[i - 1] + 0.001;
+    ts.forEach((x, i) => { x.ord = vals[i]; });
+    if (top) day().nextId = null; // 一番上が NEXT になる
+    save(); render();
+  }
+  function moveBy(t, d) {
+    const sib = t.parent ? openKids(t.parent) : openToday();
+    const i = sib.indexOf(t), j = i + d;
+    if (i < 0 || j < 0 || j >= sib.length) return;
+    [sib[i], sib[j]] = [sib[j], sib[i]];
+    reorder(sib.map((x) => x.id), !t.parent); FX.sound.tick();
+    const el = list.querySelector(`.card[data-id="${t.id}"]`); el && el.focus();
+  }
+  function gripDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const h = e.currentTarget, card = h.closest('.card');
+    if (card.dataset.dying) return;
+    const isSub = card.classList.contains('sub');
+    const item = isSub ? card : card.closest('.group'), box = item.parentElement;
+    const sel = isSub ? '.card.sub' : '.group';
+    const sibs = () => [...box.children].filter((el) => el.matches(sel));
+    const before = sibs().map((el) => el.dataset.gid || el.dataset.id).join();
+    let startY = e.clientY, lastY = e.clientY, active = true;
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    item.classList.add('dragging'); document.body.classList.add('is-dragging');
+    FX.haptic(8);
+    const swap = (n, after) => {
+      const oldTop = item.offsetTop, nTop = n.getBoundingClientRect().top;
+      // 掴んでいる要素は動かさず、相手の方を移す（動かすとポインタの捕捉が外れる）
+      if (after) box.insertBefore(n, item); else box.insertBefore(n, item.nextSibling);
+      startY += item.offsetTop - oldTop;
+      const d = nTop - n.getBoundingClientRect().top; // 押しのけられた方をなめらかに
+      n.style.transition = 'none'; n.style.transform = `translateY(${d}px)`;
+      requestAnimationFrame(() => { n.style.transition = 'transform .18s ease'; n.style.transform = ''; });
+      FX.sound.tick(); FX.haptic(5);
+    };
+    const update = () => {
+      const s = sibs(), i = s.indexOf(item), prev = s[i - 1], next = s[i + 1];
+      const c = item.offsetTop + (lastY - startY) + item.offsetHeight / 2;
+      if (prev && c < prev.offsetTop + prev.offsetHeight / 2) swap(prev, false);
+      else if (next && c > next.offsetTop + next.offsetHeight / 2) swap(next, true);
+      item.style.transform = `translateY(${lastY - startY}px)`;
+    };
+    const edge = () => { // 画面の端では自動でスクロール
+      if (!active) return;
+      const E = 70; let v = 0;
+      if (lastY < E) v = -(E - lastY) / 4; else if (lastY > innerHeight - E) v = (lastY - (innerHeight - E)) / 4;
+      if (v) { const y0 = scrollY; scrollBy(0, v); startY -= scrollY - y0; update(); }
+      requestAnimationFrame(edge);
+    };
+    requestAnimationFrame(edge);
+    const pid = e.pointerId;
+    const move = (ev) => { if (ev.pointerId !== pid) return; ev.preventDefault(); lastY = ev.clientY; update(); };
+    const end = (ev) => {
+      if (ev && ev.pointerId !== pid) return;
+      active = false;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      item.classList.remove('dragging'); document.body.classList.remove('is-dragging');
+      item.style.transform = '';
+      const ids = sibs().map((el) => el.dataset.gid || el.dataset.id);
+      if (ids.join() !== before) { reorder(ids, !isSub); FX.haptic(10); }
+    };
+    addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  }
+
+  // ---------- サブタスク ----------
+  function openSubInput(id) { subOpenFor = id; render(); const si = $('subInput'); if (si) { si.focus(); si.scrollIntoView({ block: 'nearest' }); } }
+  function bindSubInput(si) {
+    si.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') { subOpenFor = null; render(); return; }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const text = si.value.trim(), p = task(subOpenFor);
+      if (!text || !p) { subOpenFor = null; render(); return; }
+      const k = newTask(text.slice(0, 80)); k.parent = p.id; k.date = p.date; k.round = p.round;
+      S.tasks.push(k); fresh.add(k.id); save();
+      openSubInput(p.id); FX.sound.add(); FX.haptic(6);
+    });
+    si.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement && document.activeElement.id === 'subInput') return;
+      const cur = $('subInput');
+      if (subOpenFor && (!cur || !cur.value.trim())) { subOpenFor = null; render(); }
+    }, 200));
+  }
+  const groupSubs = (li) => (li.classList.contains('sub') ? [] : [...(li.closest('.group')?.querySelectorAll('.card.sub') || [])]);
+
+  function destroySub(t, li, o) {
+    if (!li || li.dataset.dying) return; li.dataset.dying = '1';
+    const r = li.getBoundingClientRect();
+    o.x ??= r.left + r.width / 2; o.y ??= r.top + r.height / 2;
+    li.style.transition = 'transform .08s ease-in'; li.style.transform = 'scale(.92)';
+    let left = 0;
+    setTimeout(() => {
+      FX.shatter(li, { x: o.x, y: o.y, power: 0.3, slash: o.slash });
+      li.classList.add('gone'); FX.flash(0.12);
+      if (o.slash) FX.sound.slash();
+      FX.sound.boom(0.3, 1); FX.haptic([12, 16]);
+      endTask(t, 'done'); popCounters();
+      left = openKids(t.parent).length;
+      FX.banner(left ? `<small>SUB</small>あと${left}` : '<small>SUB CLEAR</small>本体を壊せ', 'hit');
+    }, 120);
+    setTimeout(() => collapse(li, render), 520);
   }
 
   function makeCrack(li, px, py) {
@@ -328,6 +456,7 @@
   // ---------- 3つの終わり方 ----------
   // 押し込み 0-80ms → 溜め 80-140ms → 衝撃 140-250ms → 残響 250-600ms → 600ms以降 解放
   function destroyTask(t, li, o = {}) {
+    if (t.parent) return destroySub(t, li, o);
     if (!li || li.dataset.dying) return; li.dataset.dying = '1';
     const rt = roundTasks();
     const total = rt.length, doneIdx = rt.filter((x) => x.status !== 'open').length;
@@ -342,6 +471,7 @@
       if (willAll) FX.slowmo(750, 0.2);
       FX.shatter(li, { x: o.x, y: o.y, power: willAll ? 1 : power, slash: o.slash });
       li.classList.add('gone');
+      groupSubs(li).forEach((s, i) => setTimeout(() => { FX.shatter(s, { power: 0.3 }); s.classList.add('gone'); }, 70 * (i + 1)));
       FX.flash(willAll ? 0.85 : 0.22 + power * 0.3);
       FX.shake($('today'), willAll || power > 0.6 ? 2 : 1);
       if (o.slash) FX.sound.slash();
@@ -355,13 +485,13 @@
   }
   function dissolveTask(t, li) {
     if (!li || li.dataset.dying) return; li.dataset.dying = '1';
-    FX.dissolve(li); FX.sound.dissolve(); li.classList.add('dissolving');
+    FX.dissolve(li); FX.sound.dissolve(); li.classList.add('dissolving'); groupSubs(li).forEach((s) => s.classList.add('dissolving'));
     endTask(t, 'drop'); FX.banner('手放した。', 'soft');
     setTimeout(() => collapse(li, render), 1100);
   }
   function releaseTask(t, li, date) {
     if (!li || li.dataset.dying) return; li.dataset.dying = '1';
-    FX.sound.release(); li.classList.add('releasing');
+    FX.sound.release(); li.classList.add('releasing'); groupSubs(li).forEach((s) => s.classList.add('releasing'));
     endTask(t, 'release', { to: date }); FX.banner(`→ ${md(date)} に回した`, 'soft');
     setTimeout(() => collapse(li, render), 700);
   }
@@ -376,17 +506,25 @@
 
   function endTask(t, kind, extra = {}) {
     const snap = JSON.stringify(t);
+    const ks = t.parent ? [] : openKids(t.id), kSnaps = ks.map((k) => JSON.stringify(k));
     const entry = { id: uid(), at: Date.now(), date: today(), kind, taskId: t.id, text: t.text, ...extra };
     if (kind === 'done') { t.status = 'done'; t.endKind = 'done'; }
     if (kind === 'drop') { t.status = 'dropped'; t.endKind = 'drop'; }
     if (kind === 'release') { t.date = extra.to; t.round = 1; t.releasedFrom = today(); t.endKind = null; }
     t.endedAt = Date.now();
+    ks.forEach((k) => {
+      if (kind === 'done') { k.status = 'done'; k.endKind = 'done'; }
+      if (kind === 'drop') { k.status = 'dropped'; k.endKind = 'drop'; }
+      if (kind === 'release') { k.date = extra.to; k.round = 1; }
+      k.endedAt = Date.now();
+    });
     S.log.push(entry);
     if (day().nextId === t.id) day().nextId = null;
     save();
     const label = { done: '壊した', drop: '手放した', release: `${md(extra.to || today())}に回した` }[kind];
     toast(`「${t.text.slice(0, 14)}${t.text.length > 14 ? '…' : ''}」を${label}`, () => {
       const orig = JSON.parse(snap); Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, orig);
+      ks.forEach((k, i) => { const o = JSON.parse(kSnaps[i]); Object.keys(k).forEach((x) => delete k[x]); Object.assign(k, o); });
       S.log = S.log.filter((l) => l.id !== entry.id); save(); render();
     });
   }
@@ -429,12 +567,14 @@
          <button class="btn ghost" data-act="go-think">重い仕事として始める<br><small style="font-weight:400;color:var(--muted)">目的と完成条件を先に決める</small></button>`;
     $('entryInner').innerHTML = `
       <div class="label">${t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}${th ? ` ${Math.min(5, th.stage + 1)}/5` : ''}</div>
+      ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
       <div class="main">${main}</div>
       <div class="ends">
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
         <button class="btn quiet small" data-act="end-drop">やめる</button>
         <button class="btn quiet small" data-act="end-release">延期する</button>
+        ${t.parent ? '' : '<button class="btn quiet small" data-act="sub-from-entry">サブタスクに分ける</button>'}
       </div>
       <p style="color:#4b4b52;font-size:12px;margin-top:22px">一覧でカードを長押し / 横スワイプでも壊せる</p>`;
     streaks.classList.remove('go');
@@ -756,7 +896,7 @@
     const id = t.id; run = null; closeSheet();
     show('today');
     setTimeout(() => {
-      const li = list.querySelector(`[data-id="${id}"]`); if (!li) return;
+      const li = list.querySelector(`.card[data-id="${id}"]`); if (!li) return;
       li.scrollIntoView({ block: 'center', behavior: 'smooth' });
       setTimeout(() => destroyTask(task(id), li, {}), 380);
     }, 250);
@@ -824,6 +964,7 @@
     openToday().forEach((t) => {
       const from = today();
       t.date = addDays(from, 1); t.round = 1; t.releasedFrom = from;
+      openKids(t.id).forEach((k) => { k.date = t.date; k.round = 1; });
       S.log.push({ id: uid(), at: Date.now(), date: from, kind: 'release', taskId: t.id, text: t.text, to: t.date });
     });
     day().closed = true; save(); closeSheet();
@@ -914,7 +1055,7 @@
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, t = curTask();
     const et = () => task(entryId);
-    const cardOf = (id) => list.querySelector(`[data-id="${id}"]`);
+    const cardOf = (id) => list.querySelector(`.card[data-id="${id}"]`);
     // エントリー画面から一覧に戻ってから演出する
     const fromEntry = (fn) => { const tk = et(); show('today'); setTimeout(() => { const li = cardOf(tk.id); if (li) { li.scrollIntoView({ block: 'center' }); fn(tk, li); } }, 120); };
     switch (a) {
@@ -922,7 +1063,9 @@
         const open = openToday(), cur = nextTask(); const i = open.indexOf(cur);
         day().nextId = open[(i + 1) % open.length].id; save(); render(); FX.sound.tick(); break;
       }
-      case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
+      case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; openKids(tk.id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
+      case 'sub-open': openSubInput(b.dataset.id); break;
+      case 'sub-from-entry': { const id = entryId; show('today'); openSubInput(id); break; }
       case 'carry-drop': S.tasks.filter((x) => x.status === 'open' && x.date < today()).forEach((x) => { x.status = 'dropped'; x.endKind = 'drop'; S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'drop', taskId: x.id, text: x.text }); }); save(); render(); break;
       case 'focus-add': input.focus(); break;
       case 'entry-close': show('today'); break;
