@@ -230,6 +230,7 @@
     if (d.closed) d.closed = false;
     lines.forEach((l) => { const t = newTask(l.slice(0, 80)); S.tasks.push(t); fresh.add(t.id); });
     input.value = ''; autosize(); save(); render();
+    requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })); // 足したカードを入力欄の上に見せる
     FX.sound.add(); FX.haptic(8);
     IG && IG.event(lines.some((l) => /曲|作曲|音楽|デザイン|作品|創作|描く|絵|脚本|小説|動画/.test(l)) ? 'creative' : 'add');
   }

@@ -42,22 +42,26 @@
   <section class="ign hidden" id="ign"></section>
   <div id="carry"></div>
 
-  <form class="add" id="addForm" autocomplete="off">
-    <textarea id="addInput" rows="1" placeholder="今日やることを書く（複数行OK）" maxlength="400"></textarea>
-    <div class="hint"><span id="addHint">まず3〜5個。Enterで追加 / Shift+Enterで改行</span><span id="roundLbl"></span></div>
-  </form>
-
   <div class="nextline" id="nextline"></div>
   <ul id="list"></ul>
   <div id="after"></div>
 </main>
 
 <nav class="foot" id="foot">
+  <form class="add" id="addForm" autocomplete="off">
+    <div class="add-box">
+      <textarea id="addInput" rows="1" placeholder="今日やることを書く（複数行OK）" maxlength="400" enterkeyhint="done"></textarea>
+      <button type="submit" class="add-go" aria-label="追加">追加</button>
+    </div>
+    <div class="hint"><span id="addHint">まず3〜5個。Enterで追加 / Shift+Enterで改行</span><span id="roundLbl"></span></div>
+  </form>
+  <div class="foot-btns">
   <button id="btnReset" class="btn-reset" title="30秒のミニゲームで気分を切り替える">RESET</button>
   <button id="btnClose">今日を閉じる</button>
   <button id="btnHistory">履歴</button>
   <button id="btnSettings">設定</button>
   <button id="btnInstall" class="hidden">Macアプリにする</button>
+  </div>
 </nav>
 
 <!-- STAGE ENTRY -->
