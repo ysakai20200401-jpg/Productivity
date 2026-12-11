@@ -138,6 +138,16 @@
   const list = $('list');
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
+  // 一覧で3分なにも触らなければ、ミニゲームをそっと勧める
+  let nudge = false, idleT = 0;
+  function armIdle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (curScreen === 'today' && !nudge && openToday().length && !day().closed && !document.querySelector('.dragging')) { nudge = true; render(); }
+    }, 3 * 60000);
+  }
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, armIdle, { passive: true }));
+  armIdle();
 
   function render() {
     if (curScreen === 'today') document.body.dataset.mood = 'today';
@@ -154,8 +164,9 @@
 
     renderCarry();
 
-    $('nextline').innerHTML = open.length > 1 && next
-      ? `<span>次はこれ →</span><button class="linkbtn" data-act="next-cycle">別のにする</button>` : '';
+    $('nextline').innerHTML = nudge && open.length
+      ? `<span class="nudge">手が止まってる？<button class="linkbtn" data-act="reset-menu">30秒だけ壊す</button><button class="linkbtn x" data-act="nudge-x" aria-label="閉じる">×</button></span>`
+      : open.length > 1 && next ? `<span>次はこれ →</span><button class="linkbtn" data-act="next-cycle">別のにする</button>` : '';
     if (!open.length) {
       list.innerHTML = rt.length ? '' : '<li class="empty">まだ何もない。殴り書きしよう。</li>';
     } else {
@@ -520,6 +531,7 @@
     });
     S.log.push(entry);
     if (day().nextId === t.id) day().nextId = null;
+    nudge = false;
     save();
     const label = { done: '壊した', drop: '手放した', release: `${md(extra.to || today())}に回した` }[kind];
     toast(`「${t.text.slice(0, 14)}${t.text.length > 14 ? '…' : ''}」を${label}`, () => {
@@ -909,7 +921,7 @@
     pauseRun(); closeSheet();
     if (t) { (t.resets ||= []).push(Date.now()); save(); }
     S.lastGame = game; save();
-    gameFrom = t ? t.id : null;
+    gameFrom = t ? t.id : null; nudge = false;
     show('game'); document.body.dataset.mood = 'today';
     FX.audio();
     Games.start(game, onGameEnd);
@@ -920,8 +932,18 @@
   $('gameSwitch').onclick = () => startResetSwitch(S.lastGame === 'smash' ? 'wipe' : 'smash');
   function startResetSwitch(g) { S.lastGame = g; save(); Games.start(g, onGameEnd); $('gameSwitch').textContent = g === 'smash' ? 'WIPE にする' : 'SMASH にする'; }
 
+  function resetMenu() {
+    const fromList = !curTask();
+    sheet(`<h2>切り替える</h2><p class="sub">${fromList ? '30〜60秒。終わったら、一つだけ選んで始める。' : '15〜60秒。スコアも失敗もない。終わったら仕事に戻る。'}</p><div class="opt-list">
+      <button class="opt" data-act="game" data-g="smash"><span class="ic">💥</span><div>SMASH<small>何も考えずに壊す（衝撃・発散）</small></div></button>
+      <button class="opt" data-act="game" data-g="wipe"><span class="ic">🫧</span><div>WIPE<small>曇りを拭って晴らす（混乱 → 明快）</small></div></button></div>`);
+  }
+  // 一覧から来たとき：次にやるもの（NEXT にサブタスクがあればその先頭）
+  function pickOne() { const n = nextTask(); return n ? openKids(n.id)[0] || n : null; }
+
   function openRestart() {
     const t = curTask();
+    if (!t) return openRestartList();
     document.body.dataset.mood = 'make';
     const recent = t && t.resets ? t.resets.filter((x) => Date.now() - x < 20 * 60000).length : 0;
     const suggest = t && recent >= 3 && !t.resetSuggested;
@@ -937,6 +959,27 @@
         <button class="btn quiet" data-act="rs-rest">もう少し休む</button>
       </div>
       ${suggest ? '<div class="warn">何度か切り替えてるね。仕事の進め方を見直す？ →「まだ詰まっている」</div>' : ''}`;
+    show('restart');
+  }
+  function openRestartList() {
+    document.body.dataset.mood = 'make';
+    const p = pickOne(), par = p && p.parent ? task(p.parent) : null;
+    $('restartInner').innerHTML = `
+      <div style="color:var(--muted);font-size:13px;letter-spacing:.2em;margin-bottom:10px">ここから、もう一度。</div>
+      <div class="one display">一つだけ。</div>
+      ${p ? `<div class="task">${par ? `「${esc(par.text)}」の、まずこれ` : '次はこれ'}</div>
+        <div class="pick">${esc(p.text)}</div>
+        <div class="btns">
+          <button class="btn" data-act="rs-pick-go">これをはじめる</button>
+          <button class="btn ghost" data-act="rs-pick-5">まず5分だけ</button>
+          <button class="btn quiet" data-act="rs-list">一覧から選ぶ</button>
+          <button class="btn quiet" data-act="rs-rest">もう少し休む</button>
+        </div>`
+      : `<div class="task">今日やることを、一つ書こう。</div>
+        <div class="btns" style="margin-top:20px">
+          <button class="btn" data-act="rs-write">一つ書く</button>
+          <button class="btn quiet" data-act="rs-rest">もう少し休む</button>
+        </div>`}`;
     show('restart');
   }
   function openRest(ret) {
@@ -1155,11 +1198,16 @@
       case 'df-appendix': defenseSheet('appendix'); setTimeout(() => $('dfApx') && $('dfApx').focus(), 350); break;
       case 'df-verify': { const v = $('dfVerify').value.trim(); if (!v) return; t.next = '確認：' + v; save(); closeSheet(); renderDoing(); toast('次の一手にした'); break; }
       case 'df-apx-save': { const v = $('dfApx').value.trim(); if (!v) return; t.think.parks.push({ id: uid(), text: v, cls: 'appendix', lvl: null, at: Date.now() }); S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'park', taskId: t.id, text: v }); save(); closeSheet(); renderDoing(); FX.sound.park(); toast('補足に退避した'); break; }
-      case 'st-reset':
-        sheet(`<h2>切り替える</h2><p class="sub">15〜60秒。スコアも失敗もない。終わったら仕事に戻る。</p><div class="opt-list">
-          <button class="opt" data-act="game" data-g="smash"><span class="ic">💥</span><div>SMASH<small>何も考えずに壊す（衝撃・発散）</small></div></button>
-          <button class="opt" data-act="game" data-g="wipe"><span class="ic">🫧</span><div>WIPE<small>曇りを拭って晴らす（混乱 → 明快）</small></div></button></div>`);
+      case 'st-reset': case 'reset-menu': resetMenu(); break;
+      case 'nudge-x': nudge = false; render(); break;
+      case 'rs-pick-go': case 'rs-pick-5': {
+        const p = pickOne(); if (!p) { show('today'); break; }
+        entryId = p.id;
+        if (p.type === 'thinking' && !p.think) openDefine(p); else launch(p, a === 'rs-pick-5');
         break;
+      }
+      case 'rs-list': show('today'); break;
+      case 'rs-write': show('today'); setTimeout(() => input.focus(), 50); break;
       case 'game': startReset(b.dataset.g); break;
       case 'st-rest': closeSheet(); openRest('doing'); break;
       case 'finish':
@@ -1203,6 +1251,7 @@
     show('doing'); resumeRun(); startTimer(); renderDoing();
   }
 
+  $('btnReset').onclick = resetMenu;
   $('btnClose').onclick = closeSheetDay;
   $('btnHistory').onclick = historySheet;
   $('btnSettings').onclick = settingsSheet;
