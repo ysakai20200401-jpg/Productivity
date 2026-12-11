@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今日ゼッタイやる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yusei+Magic&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --ink: #f5f1e8;
+    --hot: #ff3b1f;
+    --yellow: #ffd60a;
+    --muted: #6b6b73;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Yusei Magic", "Hiragino Maru Gothic ProN", sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 120px; position: relative; }
+  .shake { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake {
+    10%,90% { transform: translate(-3px, 2px) rotate(-.5deg); }
+    20%,80% { transform: translate(6px, -4px) rotate(.8deg); }
+    30%,50%,70% { transform: translate(-10px, 6px) rotate(-1.2deg); }
+    40%,60% { transform: translate(10px, -6px) rotate(1.2deg); }
+  }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  h1 {
+    font-family: "Dela Gothic One", sans-serif;
+    font-size: clamp(34px, 7vw, 60px);
+    line-height: 1;
+    letter-spacing: -.02em;
+  }
+  h1 span { color: var(--hot); }
+  .date { color: var(--muted); font-size: 15px; margin-top: 8px; }
+  .score { text-align: right; font-family: "Dela Gothic One", sans-serif; }
+  .score .n { font-size: 54px; color: var(--yellow); line-height: 1; display: inline-block; }
+  .score .n.pop { animation: pop .5s cubic-bezier(.2,2,.4,1); }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.8) rotate(-8deg); } 100% { transform: scale(1); } }
+  .score .l { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+
+  form { margin-bottom: 26px; }
+  #input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid var(--ink);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: clamp(22px, 4.5vw, 32px);
+    padding: 12px 4px;
+    outline: none;
+  }
+  #input::placeholder { color: #44444a; }
+  #input:focus { border-color: var(--hot); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  #list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .item {
+    position: relative;
+    display: flex; align-items: center; gap: 16px;
+    padding: 20px 22px;
+    background: #18181c;
+    border: 2px solid #26262c;
+    border-radius: 6px;
+    font-size: clamp(22px, 4.5vw, 30px);
+    cursor: pointer;
+    user-select: none;
+    transform: rotate(var(--r, 0deg));
+    transition: transform .15s, border-color .15s, background .15s;
+    animation: slam .45s cubic-bezier(.2,1.6,.4,1) both;
+    word-break: break-word;
+  }
+  .item:hover { border-color: var(--hot); transform: rotate(0deg) scale(1.02); background: #1e1e23; }
+  .item:active { transform: scale(.97); }
+  .item .num {
+    font-family: "Dela Gothic One", sans-serif;
+    color: var(--hot);
+    font-size: .8em;
+    min-width: 1.6em;
+  }
+  .item .del {
+    margin-left: auto; flex-shrink: 0;
+    font-family: "Dela Gothic One", sans-serif;
+    font-size: 13px; letter-spacing: .1em;
+    color: var(--muted);
+    border: 1.5px solid #33333a; border-radius: 99px;
+    padding: 6px 12px;
+    transition: all .15s;
+  }
+  .item:hover .del { color: #fff; background: var(--hot); border-color: var(--hot); }
+  @keyframes slam {
+    0% { opacity: 0; transform: translateY(-40px) scale(1.4) rotate(-6deg); }
+    100% { opacity: 1; transform: rotate(var(--r, 0deg)); }
+  }
+  .item.dying { visibility: hidden; }
+  .item.collapse { transition: all .3s ease; max-height: 0 !important; padding-top: 0; padding-bottom: 0; margin: 0; border-width: 0; opacity: 0; }
+
+  .empty { color: #3a3a40; text-align: center; padding: 60px 0; font-size: 20px; }
+
+  #banner {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  #banner .t {
+    font-family: "Dela Gothic One", sans-serif;
+    font-size: clamp(48px, 14vw, 150px);
+    color: var(--yellow);
+    -webkit-text-stroke: 3px #000;
+    text-shadow: 6px 6px 0 var(--hot), 12px 12px 0 #000;
+    transform: scale(0) rotate(-15deg);
+    opacity: 0;
+    text-align: center;
+    line-height: 1.05;
+  }
+  #banner .t.show { animation: banner 1.1s cubic-bezier(.2,1.8,.4,1) forwards; }
+  #banner .t.big.show { animation: banner 3.2s cubic-bezier(.2,1.8,.4,1) forwards; }
+  @keyframes banner {
+    0% { transform: scale(0) rotate(-15deg); opacity: 1; }
+    25% { transform: scale(1.1) rotate(-4deg); opacity: 1; }
+    75% { transform: scale(1) rotate(-4deg); opacity: 1; }
+    100% { transform: scale(1.6) rotate(-4deg); opacity: 0; }
+  }
+  footer { margin-top: 40px; display: flex; gap: 16px; justify-content: center; }
+  footer button {
+    background: none; border: none; color: #44444a; font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  footer button:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="banner"><div class="t" id="bannerText"></div></div>
+
+<div class="wrap" id="app">
+  <header>
+    <div>
+      <h1>今日<span>ゼッタイ</span><br>やる。</h1>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="score">
+      <div class="n" id="score">0</div>
+      <div class="l">ぶっ壊した数</div>
+    </div>
+  </header>
+
+  <form id="form" autocomplete="off">
+    <input id="input" placeholder="やることを書いて Enter" maxlength="80" autofocus>
+    <div class="hint">Enterで追加 → 終わったらクリックで破壊</div>
+  </form>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <button id="mute">🔊 音あり</button>
+    <button id="reset">今日をリセット</button>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const todayKey = () => {
+    const d = new Date();
+    return `zettai-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
+  const load = () => {
+    try { return JSON.parse(localStorage.getItem(todayKey())) || { items: [], done: 0 }; }
+    catch { return { items: [], done: 0 }; }
+  };
+  const save = () => localStorage.setItem(todayKey(), JSON.stringify(state));
+  let state = load();
+  let muted = localStorage.getItem('zettai-muted') === '1';
+
+  const $ = (id) => document.getElementById(id);
+  const list = $('list'), input = $('input'), scoreEl = $('score'), app = $('app');
+
+  const d = new Date();
+  $('date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+
+  const CHEERS = ['粉砕！', '撃破！', 'やった！', '爆散！', '完了！', '天才！', '最強！', 'ドーン！', '片付いた！', 'えらい！'];
+
+  function render() {
+    list.innerHTML = '';
+    if (state.items.length === 0) {
+      list.innerHTML = '<li class="empty">まだ何もない。書き殴れ。</li>';
+    }
+    state.items.forEach((it, i) => {
+      const li = document.createElement('li');
+      li.className = 'item';
+      li.style.setProperty('--r', `${it.r}deg`);
+      li.style.animationDelay = it.fresh ? '0s' : `${i * 0.04}s`;
+      li.innerHTML = `<span class="num">${i + 1}</span><span class="txt"></span><span class="del">ぶっ壊す</span>`;
+      li.querySelector('.txt').textContent = it.text;
+      li.addEventListener('click', (e) => destroy(li, it.id, e));
+      list.appendChild(li);
+      it.fresh = false;
+    });
+    scoreEl.textContent = state.done;
+  }
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    state.items.push({ id: Date.now() + Math.random(), text, r: (Math.random() * 2.4 - 1.2).toFixed(2), fresh: true });
+    input.value = '';
+    save();
+    render();
+    sfx.add();
+  });
+
+  $('mute').addEventListener('click', () => {
+    muted = !muted;
+    localStorage.setItem('zettai-muted', muted ? '1' : '0');
+    $('mute').textContent = muted ? '🔇 音なし' : '🔊 音あり';
+  });
+  $('mute').textContent = muted ? '🔇 音なし' : '🔊 音あり';
+
+  $('reset').addEventListener('click', () => {
+    state = { items: [], done: 0 };
+    save(); render();
+  });
+
+  // ---------- 破壊 ----------
+  function destroy(li, id, e) {
+    if (li.classList.contains('dying')) return;
+    const rect = li.getBoundingClientRect();
+    const cx = e.clientX || rect.left + rect.width / 2;
+    const cy = e.clientY || rect.top + rect.height / 2;
+
+    // 文字を一文字ずつ吹き飛ばす
+    const txt = li.querySelector('.txt');
+    const style = getComputedStyle(txt);
+    const range = document.createRange();
+    const node = txt.firstChild;
+    if (node) {
+      for (let i = 0; i < node.length; i++) {
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width) continue;
+        shards.push({
+          kind: 'char', ch: node.data[i],
+          x: r.left + r.width / 2, y: r.top + r.height / 2,
+          vx: (r.left - cx) * 0.06 + (Math.random() - .5) * 18,
+          vy: -Math.random() * 16 - 6,
+          rot: 0, vr: (Math.random() - .5) * 0.6,
+          size: parseFloat(style.fontSize), font: style.fontFamily,
+          life: 1, decay: 0.006 + Math.random() * 0.006,
+        });
+      }
+    }
+    // カードの破片
+    for (let i = 0; i < 26; i++) {
+      const w = 10 + Math.random() * 40, h = 6 + Math.random() * 24;
+      shards.push({
+        kind: 'shard',
+        x: rect.left + Math.random() * rect.width, y: rect.top + Math.random() * rect.height,
+        vx: (Math.random() - .5) * 26, vy: -Math.random() * 18 - 4,
+        rot: Math.random() * 6, vr: (Math.random() - .5) * 0.5,
+        w, h, color: Math.random() < .5 ? '#18181c' : '#2a2a30',
+        life: 1, decay: 0.008 + Math.random() * 0.01,
+      });
+    }
+    // 爆発の火花
+    const colors = ['#ff3b1f', '#ffd60a', '#ff8a00', '#ffffff', '#ff2d95', '#00e5ff'];
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2, s = Math.random() * 22 + 4;
+      sparks.push({
+        x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 4,
+        size: Math.random() * 5 + 2, color: colors[(Math.random() * colors.length) | 0],
+        life: 1, decay: 0.012 + Math.random() * 0.02,
+        confetti: Math.random() < 0.4, rot: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      });
+    }
+    rings.push({ x: cx, y: cy, r: 0, life: 1 });
+    rings.push({ x: cx, y: cy, r: 0, life: 1, delay: 6 });
+
+    li.classList.add('dying');
+    flash(0.55);
+    shake();
+    sfx.boom();
+    loop();
+
+    state.done++;
+    state.items = state.items.filter((it) => it.id !== id);
+    save();
+    scoreEl.textContent = state.done;
+    scoreEl.classList.remove('pop'); void scoreEl.offsetWidth; scoreEl.classList.add('pop');
+
+    const allClear = state.items.length === 0;
+    banner(allClear ? '全部<br>やった！！' : CHEERS[(Math.random() * CHEERS.length) | 0], allClear);
+    if (allClear) setTimeout(finale, 250);
+
+    // 隙間を詰める
+    setTimeout(() => {
+      li.style.maxHeight = li.offsetHeight + 'px';
+      requestAnimationFrame(() => li.classList.add('collapse'));
+      setTimeout(render, 320);
+    }, 120);
+  }
+
+  function shake() {
+    app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+  }
+  function flash(o) {
+    const f = $('flash');
+    f.style.transition = 'none'; f.style.opacity = o;
+    requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; });
+  }
+  function banner(html, big) {
+    const t = $('bannerText');
+    t.innerHTML = html;
+    t.className = 't' + (big ? ' big' : '');
+    void t.offsetWidth;
+    t.classList.add('show');
+  }
+  function finale() {
+    sfx.fanfare();
+    let n = 0;
+    const iv = setInterval(() => {
+      const x = Math.random() * innerWidth, y = Math.random() * innerHeight * 0.6;
+      const colors = ['#ff3b1f', '#ffd60a', '#ff2d95', '#00e5ff', '#7cff4f', '#ffffff'];
+      const c = colors[(Math.random() * colors.length) | 0];
+      for (let i = 0; i < 90; i++) {
+        const a = Math.random() * Math.PI * 2, s = Math.random() * 12 + 3;
+        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, size: Math.random() * 4 + 2,
+          color: Math.random() < .7 ? c : '#fff', life: 1, decay: 0.01 + Math.random() * .015,
+          confetti: Math.random() < .3, rot: 0, vr: (Math.random() - .5) * .4 });
+      }
+      rings.push({ x, y, r: 0, life: 1 });
+      flash(0.15); sfx.pop();
+      loop();
+      if (++n > 9) clearInterval(iv);
+    }, 260);
+    // 紙吹雪の雨
+    for (let i = 0; i < 220; i++) {
+      sparks.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.8,
+        vx: (Math.random() - .5) * 3, vy: Math.random() * 3 + 2, size: Math.random() * 6 + 4,
+        color: ['#ff3b1f', '#ffd60a', '#ff2d95', '#00e5ff', '#7cff4f'][(Math.random() * 5) | 0],
+        life: 1, decay: 0.003, confetti: true, rot: Math.random() * 6, vr: (Math.random() - .5) * .3, floaty: true });
+    }
+  }
+
+  // ---------- canvas ----------
+  const cv = $('fx'), ctx = cv.getContext('2d');
+  let dpr = 1;
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  const shards = [], sparks = [], rings = [];
+  let running = false;
+  function loop() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(tick);
+  }
+  function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      if (r.delay > 0) { r.delay--; continue; }
+      r.r += (220 - r.r) * 0.12; r.life -= 0.035;
+      if (r.life <= 0) { rings.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(255,214,10,${r.life})`;
+      ctx.lineWidth = 8 * r.life;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      if (p.floaty) { p.vx += Math.sin(p.y * 0.02) * 0.1; p.vy = Math.min(p.vy + 0.05, 4); }
+      else { p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.45; }
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
+      if (p.life <= 0 || p.y > innerHeight + 40) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, p.life * 1.5);
+      ctx.fillStyle = p.color;
+      if (p.confetti) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillRect(-p.size, -p.size / 2.5, p.size * 2, p.size / 1.25);
+        ctx.restore();
+      } else {
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i];
+      s.vx *= 0.985; s.vy += 0.7;
+      s.x += s.vx; s.y += s.vy; s.rot += s.vr; s.life -= s.decay;
+      if (s.life <= 0 || s.y > innerHeight + 100) { shards.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, s.life * 2);
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+      if (s.kind === 'char') {
+        ctx.font = `${s.size * (1 + (1 - s.life) * 0.6)}px ${s.font}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f5f1e8';
+        ctx.fillText(s.ch, 0, 0);
+      } else {
+        ctx.fillStyle = s.color; ctx.strokeStyle = '#ff3b1f'; ctx.lineWidth = 1;
+        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
+        ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    if (shards.length || sparks.length || rings.length) requestAnimationFrame(tick);
+    else { running = false; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+
+  // ---------- 効果音（WebAudio で生成） ----------
+  let ac;
+  const audio = () => (ac ||= new (window.AudioContext || window.webkitAudioContext)());
+  const sfx = {
+    boom() {
+      if (muted) return;
+      const a = audio(), t = a.currentTime;
+      // ノイズの爆発
+      const len = a.sampleRate * 0.8, buf = a.createBuffer(1, len, a.sampleRate), data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+      const n = a.createBufferSource(); n.buffer = buf;
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(4000, t); lp.frequency.exponentialRampToValueAtTime(200, t + 0.6);
+      const g = a.createGain(); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      n.connect(lp).connect(g).connect(a.destination); n.start(t);
+      // 低音のドン
+      const o = a.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.4);
+      const og = a.createGain(); og.gain.setValueAtTime(1, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(og).connect(a.destination); o.start(t); o.stop(t + 0.5);
+      // キラッ
+      const k = a.createOscillator(); k.type = 'triangle';
+      k.frequency.setValueAtTime(1320, t + 0.05); k.frequency.exponentialRampToValueAtTime(2640, t + 0.2);
+      const kg = a.createGain(); kg.gain.setValueAtTime(0.0001, t); kg.gain.linearRampToValueAtTime(0.15, t + 0.06);
+      kg.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      k.connect(kg).connect(a.destination); k.start(t); k.stop(t + 0.4);
+    },
+    add() {
+      if (muted) return;
+      const a = audio(), t = a.currentTime;
+      const o = a.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+      const g = a.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.15);
+    },
+    pop() {
+      if (muted) return;
+      const a = audio(), t = a.currentTime;
+      const o = a.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(600 + Math.random() * 600, t); o.frequency.exponentialRampToValueAtTime(80, t + 0.25);
+      const g = a.createGain(); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.3);
+    },
+    fanfare() {
+      if (muted) return;
+      const a = audio(), t = a.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => {
+        const dur = i === 5 ? 0.9 : 0.14;
+        const st = t + i * 0.13;
+        const o = a.createOscillator(); o.type = 'sawtooth';
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, st);
+        g.gain.linearRampToValueAtTime(0.18, st + 0.02); g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+        o.frequency.value = f; o.connect(lp).connect(g).connect(a.destination); o.start(st); o.stop(st + dur);
+      });
+    },
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BUKKOWASU">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>BUKKOWASU.（仮）</title>
+<meta name="claude:search" content="今日やることを殴り書きして、終わったら長押しやスワイプで派手に壊して消していくタスクアプリ。重い仕事はゴールを決め、論点を退避し、話の筋を決めてから作る段階へ進む。詰まったら壊す・拭うミニゲームで気分を切り替える。黒地に白い板のカード、破片と火花の演出。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mood="today">
+<div id="world"><div class="glow"></div><div class="fog"></div><div class="grain"></div></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="banner"><div class="t" id="bannerText"></div></div>
+
+<!-- TODAY -->
+<main class="wrap" id="today">
+  <header class="top">
+    <div>
+      <div class="brand display">BUKKOWASU<b>.</b></div>
+      <div class="tagline">決める。やる。終わらせる。</div>
+      <div class="date"><span id="date"></span><span id="sync"></span></div>
+    </div>
+    <div class="counter">
+      <div class="big display" id="remain">0<small>/0</small></div>
+      <div class="lbl">のこり</div>
+      <div class="kills">壊した <b id="kills">0</b></div>
+    </div>
+  </header>
+
+  <div class="dots" id="dots"></div>
+  <div id="carry"></div>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <textarea id="addInput" rows="1" placeholder="今日やることを書く（複数行OK）" maxlength="400"></textarea>
+    <div class="hint"><span id="addHint">まず3〜5個。Enterで追加 / Shift+Enterで改行</span><span id="roundLbl"></span></div>
+  </form>
+
+  <div class="nextline" id="nextline"></div>
+  <ul id="list"></ul>
+  <div id="after"></div>
+</main>
+
+<nav class="foot" id="foot">
+  <button id="btnClose">今日を閉じる</button>
+  <button id="btnHistory">履歴</button>
+  <button id="btnSettings">設定</button>
+  <button id="btnInstall" class="hidden">Macアプリにする</button>
+</nav>
+
+<!-- STAGE ENTRY -->
+<section class="screen hidden" id="entry">
+  <div class="streaks" id="streaks"></div>
+  <button class="close" data-act="entry-close" aria-label="閉じる">×</button>
+  <div class="inner" id="entryInner"></div>
+</section>
+
+<!-- DEFINE (ゴールを決める) -->
+<section class="screen hidden" id="define"><div class="inner" id="defineInner"></div></section>
+
+<!-- NOW DOING -->
+<section class="screen hidden" id="doing"><div class="inner" id="doingInner"></div></section>
+<div class="dock hidden" id="dock"><div class="in" id="dockInner"></div></div>
+
+<!-- RESET GAME -->
+<section class="screen hidden" id="game">
+  <canvas id="gameCanvas"></canvas>
+  <div class="ghud">
+    <div class="gname"><span class="gtitle">SMASH</span><button id="gameSwitch">別のにする</button></div>
+    <button class="gx" id="gameExit">終える</button>
+  </div>
+  <div class="ghint"></div>
+</section>
+
+<section class="screen hidden" id="restart"><div class="inner" id="restartInner"></div></section>
+<section class="screen hidden" id="rest"><div class="inner" id="restInner"></div></section>
+<section class="screen hidden" id="closed"><div class="sky"></div><div class="inner" id="closedInner"></div></section>
+
+<div id="sheetBack" class="hidden"></div>
+<div id="sheet" class="hidden"><div class="in" id="sheetInner"></div></div>
+<div id="toast"><span id="toastText"></span><button id="toastBtn">元に戻す</button></div>
+
+<script src="js/fx.js"></script>
+<script src="js/games.js"></script>
+<script src="js/app.js"></script>
+<script src="js/desktop.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>
