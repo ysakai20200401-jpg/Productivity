@@ -838,7 +838,32 @@
     el.querySelector('.tm small').textContent = p.left != null ? '一時停止' : p.label;
   }
 
+  // 並行中に別の経路で終わったタスクは外す
+  function pruneRun() {
+    if (!run) return;
+    runIds().filter((id) => { const x = task(id); return !x || x.status !== 'open'; }).forEach((id) => { if (run.ids.length > 1) dropParallel(id); });
+  }
+  function tabsHtml() {
+    const ids = runIds(); if (ids.length < 2) return '';
+    return `<div class="ptabs" role="tablist">${ids.map((id) => { const x = task(id); return `<div class="ptab${id === run.id ? ' on' : ''}"><button data-act="ptab" data-id="${id}" role="tab" aria-selected="${id === run.id}">${esc(x ? x.text : '')}</button><button class="ptab-x" data-act="ptab-x" data-id="${id}" aria-label="並行から外す">×</button></div>`; }).join('')}${ids.length < Parallel.MAX ? '<button class="ptab-add" data-act="par-add" title="並行で追加" aria-label="並行で追加">＋</button>' : ''}</div>`;
+  }
+  const parBtn = () => (runIds().length === 1 ? '<button data-act="par-add" title="並行で追加" aria-label="並行で追加">＋</button>' : '');
+  function parAddSheet() {
+    const c = roundTasks().filter((x) => x.status === 'open' && !runIds().includes(x.id));
+    sheet(`<h2>並行で進める</h2><p class="sub">タイマーは1つのまま、タブで行き来できる（最大${Parallel.MAX}つ）。作業時間は並べた数で割って記録する。</p>
+      ${c.length ? `<div class="opt-list">${c.map((x) => `<button class="opt" data-act="par-pick" data-id="${x.id}"><span class="ic">＋</span><div>${esc(x.text)}</div></button>`).join('')}</div>` : '<p class="sub">今日のタスクがほかにない</p>'}`);
+  }
+  // 左右スワイプで前後のタスクへ（入力欄の中で始まったタッチは無視）
+  let swX = null, swY = 0;
+  $('doing').addEventListener('touchstart', (e) => { const q = e.touches[0]; swX = runIds().length > 1 && !e.target.closest('textarea,input') ? q.clientX : null; swY = q.clientY; }, { passive: true });
+  $('doing').addEventListener('touchend', (e) => {
+    if (swX == null) return; const q = e.changedTouches[0], dx = q.clientX - swX, dy = q.clientY - swY; swX = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const ids = runIds(), i = ids.indexOf(run.id), j = i + (dx < 0 ? 1 : -1); if (j < 0 || j >= ids.length) return;
+    showTask(ids[j]); const f = $('doingInner').querySelector('.focus'); if (f) f.classList.add(dx < 0 ? 'slide-l' : 'slide-r');
+  });
   function renderDoing() {
+    pruneRun();
     const t = curTask(); if (!t) return;
     CV.render(t);
     tickTimer();
@@ -1129,6 +1154,10 @@
       case 'rel-to': { const d = b.dataset.d; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
       case 'rel-custom': { const d = $('relDate').value; if (!d || d <= today()) return; closeSheet(); fromEntry((tk, li) => releaseTask(tk, li, d)); break; }
 
+      case 'ptab': showTask(b.dataset.id); break;
+      case 'ptab-x': dropParallel(b.dataset.id); renderDoing(); break;
+      case 'par-add': parAddSheet(); break;
+      case 'par-pick': closeSheet(); if (addParallel(task(b.dataset.id))) { renderDoing(); FX.haptic(10); } break;
       case 'doing-back': { if (t) CV.leave(t); pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
       case 'reset': startReset(S.lastGame || 'smash'); break;
       case 'wake': wakeStart(); break;
@@ -1289,7 +1318,7 @@
     IG = IgniteEngine({ S: () => S, saveLocal, sheet, closeSheet, toast, esc, reopenSettings: () => settingsSheet() });
     IG.mount($('ign'));
   }
-  CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(),
+  CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(), tabs: () => tabsHtml(), parBtn: () => parBtn(),
     refresh: () => { if (curScreen === 'doing' && curTask()) renderDoing(); },
     kids: (id) => kids(id), task: (id) => task(id), show: (n) => show(n),
     addKid(R, o) {

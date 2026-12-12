@@ -1452,3 +1452,19 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .mf-cue small { font-size: 15px; font-weight: 700; color: #dfe3ff; font-variant-numeric: tabular-nums; }
 .mf-say { text-align: center; font-size: 17px; font-weight: 700; min-height: 1.6em; margin: 0 0 10px; color: #cfd5ff; }
 @media (prefers-reduced-motion: reduce) { .mf-orb { transition: none !important; } }
+
+/* 並行タスク：タイマー下のタブ（タップ・左右スワイプで行き来） */
+.ptabs { display: flex; gap: 6px; margin: -6px 0 18px; align-items: stretch; }
+.ptab { flex: 1 1 0; min-width: 0; display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg2); transition: border-color .15s, background .15s; }
+.ptab > button[data-act="ptab"] { flex: 1; min-width: 0; padding: 10px 4px 10px 12px; background: none; border: none; color: var(--muted); font-size: 13px; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ptab.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg2)); }
+.ptab.on > button[data-act="ptab"] { color: var(--ink); }
+.ptab-x { flex: none; width: 30px; align-self: stretch; background: none; border: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.ptab-x:hover { color: var(--accent); }
+.ptab-add { flex: none; width: 44px; border: 1.5px dashed var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.ptab-add:hover { color: var(--accent); border-color: var(--accent); }
+.focus.slide-l { animation: pSlideL .22s var(--ease-out); }
+.focus.slide-r { animation: pSlideR .22s var(--ease-out); }
+@keyframes pSlideL { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes pSlideR { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .focus.slide-l, .focus.slide-r { animation: none; } }
