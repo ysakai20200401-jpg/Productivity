@@ -11,7 +11,7 @@
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     const root = () => $('wakeInner');
     const W = () => ctx.S().wake;
-    const GN = { reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mix: 'QUICK MIX', homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING' };
+    const GN = { reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mindful: 'MINDFUL 1分', mix: 'QUICK MIX', homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING' };
     const AR = () => window.Arcade;
     const AS = () => (ctx.S().arcade ||= { diff: 'easy', chickenMode: 'brake', twoTap: false, guide: false, brainHard: false });
     const retLabel = () => (W() && W().from === 'list' ? '一覧に戻る' : '仕事に戻る');
@@ -54,6 +54,7 @@
           <button class="wk-opt" data-wk="g" data-g="brain"><b>🧮 BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
           <button class="wk-opt" data-wk="g" data-g="rhythm"><b>🥁 RHYTHM RUSH</b><small>曲に合わせて4レーンをタップ・約40秒</small></button>
           <button class="wk-opt" data-wk="g" data-g="trace"><b>〰️ TRACE</b><small>光の道をゆっくりなぞる・約40秒</small></button>
+          <button class="wk-opt" data-wk="g" data-g="mindful"><b>🍃 MINDFUL 1分</b><small>声のガイドで呼吸に戻る・目を閉じてもいい・1分</small></button>
           <button class="wk-opt wk-arc" data-wk="arcade"><b>🕹 ARCADE（6種）</b><small>HOME RUN・CHICKEN DASH・POWER SMASH ほか</small></button>
         </div>
         <div class="wk-sub"><button data-wk="focus">← 戻る</button></div>`);
@@ -95,7 +96,7 @@
         return;
       }
       if (g === 'trace' && A) { paint('', 'playing'); game = A.trace({ root: root(), FX, onDone: (r) => gameDone(r) }); return; }
-      game = ({ brain: () => brain(), switch: sw, rhythm, reaction })[g]();
+      game = ({ brain: () => brain(), switch: sw, rhythm, reaction, mindful })[g]();
     }
 
     // ---------- GAME CENTER：WAKE UP ARCADE ----------
@@ -519,6 +520,56 @@
       game = { stop, kind: 'body' };
     }
 
+    // ---------- MINDFUL 1分：声と円のガイドで、呼吸に注意を戻す（吸う4秒・吐く6秒 × 4回） ----------
+    const MF = [ // [秒, 画面の言葉, 声]
+      [0, '1分だけ、今に戻ろう。', '1分だけ、今に戻ろう。背すじを軽く伸ばして、肩の力を抜きます。'],
+      [8, '目を閉じても、円を見ていてもいい。', '目を閉じても、円を見ていても大丈夫です。'],
+      [52, '周りの音に、ひとつ気づいてみる。', '周りの音に、ひとつだけ気づいてみましょう。'],
+      [56, 'ゆっくり目を開けて。', 'ゆっくり目を開けて。準備ができたら、戻りましょう。'],
+    ];
+    const MF_EX = ['ゆっくり吐いて', '吐く息で、肩の力を抜く', '考えが浮かんだら、気づいて、呼吸に戻る', '顔の力もゆるめる'];
+    function mindful() {
+      stopGame(); if (!course) mark('mode', 'calm'); mood('rest');
+      const cf = AS(); if (cf.mindVoice == null) cf.mindVoice = true;
+      const B0 = 12, IN = 4, OUT = 6, CYC = 4, END = 60, t0 = Date.now();
+      let done = false, last = -1, phase = '', said = new Set();
+      paint(`<div class="wk-ghud"><span class="wk-gn">MINDFUL 1分</span><span class="wk-gt" id="mfT">1:00</span><button class="wk-x" data-wk="quit">終える</button></div>
+        <div class="mf-stage"><div class="mf-ring"></div><div class="mf-orb" id="mfOrb"></div><div class="mf-cue" id="mfCue"></div></div>
+        <p class="mf-say" id="mfSay"></p>
+        <div class="wk-sub"><button data-wk="mfvoice" id="mfVoice">${cf.mindVoice ? '🔈 声のガイド：ON' : '🔇 声のガイド：OFF'}</button></div>
+        <p class="wk-note">画面は見なくて大丈夫。うまくやろうとしなくていい。</p>`, 'playing');
+      const say = (txt) => {
+        if (!AS().mindVoice || !window.speechSynthesis) return;
+        try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'ja-JP'; u.rate = 0.88; u.pitch = 0.95; u.volume = 0.9;
+          const v = speechSynthesis.getVoices().find((x) => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+      };
+      const orb = (scale, sec) => { const o = $('mfOrb'); if (!o) return; o.style.transition = `transform ${sec}s cubic-bezier(.45,0,.55,1)`; o.style.transform = `scale(${scale})`; };
+      snd('chime', 0); orb(0.62, 1.5);
+      const iv = setInterval(tick, 100); tick();
+      function tick() {
+        if (done) return;
+        const el = (Date.now() - t0) / 1000;
+        if (el >= END) return finish();
+        const sec = Math.floor(el);
+        if (sec !== last) { last = sec; const t = $('mfT'); if (t) t.textContent = mmss((END - sec) * 1000); }
+        MF.forEach(([at, text, voice], i) => { if (el >= at && !said.has('m' + i)) { said.add('m' + i); $('mfSay').textContent = text; say(voice); } });
+        const b = el - B0;
+        if (b >= 0 && b < IN * CYC + OUT * CYC) {
+          const c = Math.floor(b / (IN + OUT)), inC = b - c * (IN + OUT), ph = inC < IN ? 'in' : 'out';
+          if (ph + c !== phase) {
+            phase = ph + c; FX.haptic(ph === 'in' ? 8 : [4, 30, 4]);
+            if (ph === 'in') { orb(1, IN); say('吸って'); $('mfSay').textContent = `${c + 1} / ${CYC}`; }
+            else { orb(0.62, OUT); say(MF_EX[c]); $('mfSay').textContent = MF_EX[c]; }
+          }
+          const left = ph === 'in' ? IN - inC : IN + OUT - inC;
+          $('mfCue').innerHTML = `<b>${ph === 'in' ? '吸って' : '吐いて'}</b><small>${Math.ceil(left)}</small>`;
+        } else if (b >= IN * CYC + OUT * CYC && phase !== 'after') { phase = 'after'; orb(0.8, 2); $('mfCue').innerHTML = ''; }
+      }
+      function stop(keepVoice) { done = true; clearInterval(iv); if (!keepVoice) try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+      function finish() { if (done) return; stop(true); game = null; snd('chime', 4); FX.haptic([10, 60, 10]); gameDone({ game: 'mindful', note: '1分、呼吸に戻った' }); }
+      return { stop, kind: 'calm' };
+    }
+
     // ---------- REST / NAP ----------
     function restView() {
       course = null; setStage(null); stopGame(); mark('mode', W() && W().mode ? W().mode : 'rest'); mood('rest');
@@ -580,6 +631,7 @@
       switch (a) {
         case 'switch': switchView(); break;
         case 'arcade': arcadeView(); break;
+        case 'mfvoice': { const cf = AS(); cf.mindVoice = !cf.mindVoice; ctx.save(); b.textContent = cf.mindVoice ? '🔈 声のガイド：ON' : '🔇 声のガイド：OFF'; if (!cf.mindVoice) try { speechSynthesis.cancel(); } catch (e) {} break; }
         case 'acfg': { const v = b.dataset.v; AS()[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; ctx.save(); arcadeView(); break; }
         case 'rush': rushIntro(); break;
         case 'rjudge': AS().rushJudge = b.dataset.v; ctx.save(); rushIntro(); break;
@@ -600,7 +652,7 @@
       }
     });
     // 画面が隠れたら：短いゲームは音と入力を止めてセッション終了（BODY BOOST は画面を見なくていいので続ける）
-    document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.kind !== 'body' && W() && (W().mode === 'quick' || W().mode === 'rush')) { stopGame(); mark('endReason', 'cancelled'); endView(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.kind !== 'body' && game.kind !== 'calm' && W() && (W().mode === 'quick' || W().mode === 'rush')) { stopGame(); mark('endReason', 'cancelled'); endView(); } });
 
     return { open, resume, stop: stopGame };
   };

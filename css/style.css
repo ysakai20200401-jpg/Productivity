@@ -1439,3 +1439,15 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 #btnInstall::before { content: "💻"; }
 .menu-pop #btnInstall { color: var(--accent); }
 .tabs .ico-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+
+/* ===== MINDFUL 1分 ===== */
+.mf-stage { position: relative; width: min(280px, 70vw); aspect-ratio: 1; margin: 10px auto 18px; display: grid; place-items: center; }
+.mf-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, #7c8cff 45%, transparent); }
+.mf-orb { position: absolute; inset: 0; border-radius: 50%; transform: scale(.4);
+  background: radial-gradient(circle at 50% 40%, rgba(150,165,255,.55), rgba(124,140,255,.22) 55%, rgba(124,140,255,.06) 72%, transparent 73%);
+  box-shadow: 0 0 60px rgba(124,140,255,.25); }
+.mf-cue { position: relative; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mf-cue b { font-size: 22px; letter-spacing: .1em; color: var(--ink); }
+.mf-cue small { font-size: 15px; font-weight: 700; color: #dfe3ff; font-variant-numeric: tabular-nums; }
+.mf-say { text-align: center; font-size: 17px; font-weight: 700; min-height: 1.6em; margin: 0 0 10px; color: #cfd5ff; }
+@media (prefers-reduced-motion: reduce) { .mf-orb { transition: none !important; } }

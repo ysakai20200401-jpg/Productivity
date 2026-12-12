@@ -1210,7 +1210,7 @@
   }
   function wakeLog(w, how) {
     (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), state: w.state || null, mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
-    logTime(w.mode === 'rest' ? 'rest' : w.mode === 'body' ? 'move' : 'game', w.at, Date.now(), { game: w.game, mode: w.mode, taskId: w.taskId });
+    logTime(w.mode === 'rest' || w.mode === 'calm' ? 'rest' : w.mode === 'body' ? 'move' : 'game', w.at, Date.now(), { game: w.game, mode: w.mode, taskId: w.taskId });
     if (S.wakeLog.length > 200) S.wakeLog = S.wakeLog.slice(-200);
   }
   function wakeReturn() {

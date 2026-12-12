@@ -10,7 +10,7 @@ function DashEngine(ctx) {
   ];
   const catOf = (l) => (l.what === 'work' ? 'work' : l.what === 'game' ? 'game' : 'rest');
   const GNAME = { smash: 'SMASH', wipe: 'WIPE', reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mix: 'QUICK MIX',
-    homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING', rush: 'FULL RUSH' };
+    homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING', rush: 'FULL RUSH', mindful: 'MINDFUL 1分' };
   const MIN = 60000;
   let off = 0; // 0 = 今日、1 = 昨日 …
 
@@ -64,7 +64,7 @@ function DashEngine(ctx) {
       <div class="db-tl">${T.map((l) => { const c = CAT.find((x) => x.k === catOf(l)); return `<i class="seg" style="left:${pct(l.at)}%;width:max(3px, calc(${pct(l.end) - pct(l.at)}% - 2px));background:${c.c}" data-tip="${esc(`${hm(l.at)}–${hm(l.end)} · ${c.name} ${durT(l.end - l.at)}${what(l) ? ' · ' + what(l) : ''}`)}"></i>`; }).join('')}</div>
       <div class="db-ticks">${ticks.map((t, i) => (i % step ? '' : `<span style="left:${pct(t)}%">${new Date(t).getHours()}時</span>`)).join('')}</div></section>`;
   }
-  const what = (l) => (l.what === 'work' ? l.text || '' : l.what === 'game' ? GNAME[l.game] || 'GAME' : l.label || (l.what === 'move' ? 'BODY BOOST' : '休憩'));
+  const what = (l) => (l.what === 'work' ? l.text || '' : l.what === 'game' ? GNAME[l.game] || 'GAME' : l.label || (l.game === 'mindful' ? 'MINDFUL 1分' : l.what === 'move' ? 'BODY BOOST' : '休憩'));
 
   // 横棒：タスク別の作業時間 / ゲーム別の時間（1系列なので凡例なし、値は棒の右に）
   function bars(title, rows, color, note) {
