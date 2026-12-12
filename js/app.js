@@ -161,7 +161,7 @@
     $('remain').innerHTML = `${openR}<small>/${rt.length}</small>`;
     $('kills').textContent = kills();
     $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
-      + `<span class="top-acts"><button class="ico-btn" data-act="dash" title="今日の生産性" aria-label="今日の生産性（ダッシュボード）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-6"/></svg></button>`
+      + `<span class="top-acts"><button class="ico-btn" data-act="menu" id="menuBtn" title="メニュー" aria-label="メニュー（今日を閉じる・履歴・設定）" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="ico-btn" data-act="dash" title="今日の生産性" aria-label="今日の生産性（ダッシュボード）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-6"/></svg></button>`
       + `<button class="ico-btn game" data-act="wake" title="GAME" aria-label="GAME（気分を切り替える）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.3" r="1" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.7" r="1" fill="currentColor" stroke="none"/></svg></button></span>`;
     const sf = $('stockFab'), sn = stockTasks().length;
     sf.setAttribute('aria-label', `ストック（${sn}件）`); sf.querySelector('b').textContent = sn || '';
@@ -688,7 +688,7 @@
     if (name === 'today' && afterReset) { afterReset = false; setTimeout(() => IG && IG.event('reset'), 80); }
     SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
     $('dock').classList.toggle('hidden', name !== 'doing');
-    $('foot').classList.toggle('hidden', name !== 'today');
+    menuClose();
     $('stockFab').classList.toggle('hidden', name !== 'today');
     if (name !== 'today') { const el = $(name); el.classList.remove('screen-enter'); void el.offsetWidth; el.classList.add('screen-enter'); el.scrollTop = 0; }
     if (name === 'today') render();
@@ -1045,6 +1045,7 @@
       case 'tab': tab = +b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
       case 'stock': stockModal(); break;
       case 'dash': DB.open(); break;
+      case 'menu': if ($('menuPop').classList.contains('hidden')) menuOpen(); else menuClose(); break;
       case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
       case 'to-stock': { const tk = task(b.dataset.id); if (!tk) break; toStock(tk); save(); closeSheet(); render(); toast('ストックに入れた'); break; }
       case 'stock-pick': stockModal(); break;
@@ -1160,8 +1161,19 @@
 
   $('btnClose').onclick = closeSheetDay;
   const DB = DashEngine({ esc, S: () => S, task: (id) => task(id), show: (n) => show(n) });
-  // ストックの丸ボタンは、下の入力欄にかぶらない高さに浮かせる
-  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--footH', $('foot').offsetHeight + 'px')).observe($('foot'));
+  // 右上メニュー（今日を閉じる / 履歴 / 設定）
+  function menuOpen() {
+    const b = $('menuBtn'), m = $('menuPop'); if (!b) return;
+    const r = b.getBoundingClientRect();
+    m.classList.remove('hidden'); m.style.top = (r.bottom + 8) + 'px';
+    m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px';
+    b.setAttribute('aria-expanded', 'true'); FX.haptic(4);
+  }
+  function menuClose() { $('menuPop').classList.add('hidden'); const b = $('menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  $('menuPop').addEventListener('click', (e) => { if (e.target.closest('button')) menuClose(); });
+  document.addEventListener('pointerdown', (e) => { if (!$('menuPop').classList.contains('hidden') && !e.target.closest('#menuPop, #menuBtn')) menuClose(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') menuClose(); });
+  addEventListener('resize', menuClose);
   $('btnHistory').onclick = historySheet;
   $('btnSettings').onclick = settingsSheet;
   document.addEventListener('keydown', (e) => {

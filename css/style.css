@@ -1426,3 +1426,16 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .db-table td:last-child, .db-table th:last-child { text-align: right; white-space: nowrap; }
 .db-tip { position: fixed; z-index: 50; pointer-events: none; background: #f2eee6; color: #111; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; max-width: 320px; opacity: 0; transition: opacity .1s; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 .db-tip.show { opacity: 1; }
+
+/* ===== 右上メニュー（今日を閉じる / 履歴 / 設定）。画面下のボタン列は廃止 ===== */
+#foot { display: none !important; }
+.stock-fab { bottom: calc(24px + env(safe-area-inset-bottom)) !important; }
+.menu-pop { position: fixed; z-index: 40; min-width: 200px; padding: 6px; background: #1c1c21; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 2px; animation: menuIn .16s var(--ease-out); }
+.menu-pop.hidden { display: none; }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.menu-pop button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: none; border-radius: 10px; background: none; color: var(--ink); font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--bg2); color: var(--accent2); outline: none; }
+.menu-pop .ic, #btnInstall::before { width: 22px; text-align: center; font-size: 16px; }
+#btnInstall::before { content: "💻"; }
+.menu-pop #btnInstall { color: var(--accent); }
+.tabs .ico-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }

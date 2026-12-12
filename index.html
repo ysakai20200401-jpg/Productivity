@@ -61,14 +61,14 @@
   <div id="after"></div>
 </main>
 
-<nav class="foot" id="foot">
-  <div class="foot-btns">
-  <button id="btnClose">今日を閉じる</button>
-  <button id="btnHistory">履歴</button>
-  <button id="btnSettings">設定</button>
-  <button id="btnInstall" class="hidden">Macアプリにする</button>
-  </div>
-</nav>
+<nav class="foot hidden" id="foot"></nav>
+<!-- 右上メニュー：今日を閉じる / 履歴 / 設定 -->
+<div class="menu-pop hidden" id="menuPop" role="menu">
+  <button id="btnClose" role="menuitem"><span class="ic">🌙</span>今日を閉じる</button>
+  <button id="btnHistory" role="menuitem"><span class="ic">🕘</span>履歴</button>
+  <button id="btnSettings" role="menuitem"><span class="ic">⚙️</span>設定</button>
+  <button id="btnInstall" role="menuitem" class="hidden">Macアプリにする</button>
+</div>
 <button id="stockFab" class="stock-fab" data-act="stock" title="ストック" aria-label="ストック"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg><b></b></button>
 
 <!-- DASHBOARD（その日の生産性） -->
