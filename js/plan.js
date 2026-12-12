@@ -14,6 +14,50 @@
     let P = null;
     const fresh = () => ({ raw: '', qa: [], questions: [], items: null, rounds: 0 });
 
+    // ---------- 音声入力（Web Speech API：無料。Chrome は音声を Google の認識サーバーで文字にする） ----------
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let rec = null, listening = false, restarts = 0;
+    function micUI() {
+      const b = document.querySelector('.pl-mic'); if (b) { b.classList.toggle('on', listening); b.querySelector('span').textContent = listening ? '止める' : '話す'; }
+      const l = $('plLive'); if (l && !listening) l.textContent = '';
+    }
+    function appendText(t) {
+      const ta = $('plRaw'); if (!ta || !t) return;
+      const cur = ta.value.replace(/\s+$/, '');
+      ta.value = (cur ? cur + (/[。、！？!?.,\n]$/.test(cur) ? '' : '。') : '') + t.trim();
+      P.raw = ta.value; ta.scrollTop = ta.scrollHeight;
+    }
+    function micStart() {
+      if (!SR || listening) return;
+      try {
+        rec = new SR(); rec.lang = 'ja-JP'; rec.continuous = true; rec.interimResults = true;
+        rec.onresult = (e) => {
+          let interim = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const r = e.results[i];
+            if (r.isFinal) appendText(r[0].transcript); else interim += r[0].transcript;
+          }
+          const l = $('plLive'); if (l) l.textContent = interim ? '… ' + interim : '聞いています…';
+        };
+        rec.onerror = (e) => {
+          listening = false; micUI();
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ctx.toast('マイクが使えない。スマホならキーボードのマイクでも話せる');
+          else if (e.error === 'no-speech') ctx.toast('声が聞こえなかった。もう一度「話す」を押して');
+          else if (e.error !== 'aborted') ctx.toast('音声入力が止まった。もう一度「話す」を押して');
+        };
+        rec.onend = () => {
+          // 途中で切れたら（Safari など）数回だけつなぎ直す
+          if (listening && restarts < 3 && $('plRaw')) { restarts++; try { rec.start(); return; } catch (x) {} }
+          listening = false; micUI();
+        };
+        rec.start(); listening = true; restarts = 0; micUI();
+        const l = $('plLive'); if (l) l.textContent = '聞いています…';
+      } catch (e) { listening = false; micUI(); ctx.toast('音声入力を始められなかった'); }
+    }
+    function micStop() { listening = false; if (rec) { try { rec.stop(); } catch (e) {} } micUI(); }
+    // シートを閉じた・画面が変わったら止める
+    new MutationObserver(() => { if (listening && !$('plRaw')) micStop(); }).observe(document.body, { childList: true, subtree: true });
+
     // ---------- 依頼文 ----------
     function todayStr() {
       const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}（${'日月火水木金土'[d.getDay()]}）`;
@@ -63,7 +107,10 @@ ${P.raw}`;
     function write() {
       ctx.sheet(`<div class="pl"><h2>AIとまとめて作る</h2>
         <p class="sub">やることを思いつくまま書く。箇条書きでなくていい。締切や「明日」なども、そのまま書けば振り分ける。</p>
-        <textarea id="plRaw" class="pl-raw" rows="6" maxlength="1500" placeholder="例：明日までに提案書。あとA社に返信して、請求書も今日中。来週の会議の資料も少し進めたい">${esc(P.raw)}</textarea>
+        <div class="pl-rawbox"><textarea id="plRaw" class="pl-raw" rows="6" maxlength="1500" placeholder="例：明日までに提案書。あとA社に返信して、請求書も今日中。来週の会議の資料も少し進めたい">${esc(P.raw)}</textarea>
+          ${SR ? '<button type="button" class="pl-mic" data-pl="mic" aria-label="話して入力"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>話す</span></button>' : ''}</div>
+        <div class="pl-live" id="plLive"></div>
+        ${SR ? '' : '<p class="pl-fine">このブラウザはアプリ内の音声入力に対応していない。スマホならキーボードのマイクボタンで話して入力できる。</p>'}
         <div class="pl-acts">
           ${AI ? '<button class="btn" data-pl="ai">AIに整理してもらう<span class="ai-tag">AI</span></button>' : ''}
           <button class="btn ${AI ? 'quiet' : ''}" data-pl="copy">${AI ? '自分のチャットAIで整理する' : '依頼文をコピーして、チャットAIに貼る'}</button>
@@ -160,8 +207,9 @@ ${P.raw}`;
       if (d) { const row = d.closest('.pl-row'), t = P.items[+row.dataset.i]; t.day = +d.dataset.pld; row.querySelectorAll('[data-pld]').forEach((x) => x.classList.toggle('on', x === d)); return; }
       if (!b) return;
       switch (b.dataset.pl) {
-        case 'ai': readRaw(); aiSend(); break;
-        case 'copy': readRaw(); P.via = 'paste'; copyFlow(); break;
+        case 'mic': if (listening) micStop(); else micStart(); break;
+        case 'ai': micStop(); readRaw(); aiSend(); break;
+        case 'copy': micStop(); readRaw(); P.via = 'paste'; copyFlow(); break;
         case 'send': if (AI) aiRun(); break;
         case 'back': P.items = null; P.questions = []; write(); break;
         case 'recopy': { const t = $('plPrompt'); t.select(); navigator.clipboard.writeText(t.value).then(() => ctx.toast('コピーした'), () => { try { document.execCommand('copy'); ctx.toast('コピーした'); } catch (x) {} }); break; }
