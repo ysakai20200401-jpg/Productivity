@@ -163,10 +163,7 @@
     $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
       + `<button class="stock-btn" data-act="stock" title="ストック" aria-label="ストック（${stockTasks().length}件）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg>${stockTasks().length ? `<b>${stockTasks().length}</b>` : ''}</button>`;
     $('dots').classList.toggle('hidden', tab !== 0);
-    $('tabsum').innerHTML = tab
-      ? `<span class="k">${DAYNAME[tab]}やること</span><b>${dayTasks(tab).length}</b><span class="u">個</span>`
-      : rt.length ? `<span class="k">今日のこり</span><b>${openR}</b><span class="u">個</span><span class="of">/ ${rt.length}</span>${openR ? '' : '<span class="ok">全部片付いた</span>'}`
-        : '<span class="k">今日やることを書こう</span>';
+    $('tabsum').innerHTML = tabsumHTML(rt, openR);
     $('stockN').textContent = stockTasks().length || '';
     input.placeholder = `${DAYNAME[tab]}やることを書く（複数行OK）`;
     if (tab) { renderFuture(tab); return; }
@@ -229,6 +226,34 @@
     return open.find((t) => t.id === day().nextId) || open[0];
   }
 
+  // ---------- のこり件数の箱：残りに応じてイラストと言葉が変わる ----------
+  const ILL = {
+    empty: '<path d="M44 8l12 12-30 30-14 2 2-14z"/><path d="M38 14l12 12"/><path d="M10 56h44"/>',
+    calm: '<path d="M14 30h30v8a15 15 0 0 1-30 0z"/><path d="M44 33h4a6 6 0 0 1 0 12h-5"/><path class="steam" d="M22 22c-3-4 3-6 0-10M30 22c-3-4 3-6 0-10M38 22c-3-4 3-6 0-10"/><path d="M10 57h40"/>',
+    mid: '<path d="M4 56 24 22l9 14 7-10 20 30z"/><path d="M24 22v-12l9 4-9 4"/><circle class="climber" cx="34" cy="40" r="3.5" fill="currentColor"/>',
+    spurt: '<circle cx="42" cy="13" r="5"/><path d="M40 19 33 34"/><path d="M37 24l9 5M37 24l-9 1"/><path d="M33 34l9 8-3 11M33 34l-9 7-9-3"/><path class="speed" d="M4 24h12M2 33h11M6 42h11"/>',
+    last: '<path class="flame" d="M32 5c3 10 15 15 15 30a15 15 0 0 1-30 0c0-8 6-11 6-19 4 4 6 8 6 13 3-7 3-15 3-24z"/><path d="M32 36c2 4 6 6 6 11a6 6 0 0 1-12 0c0-4 4-6 6-11z"/>',
+    done: '<path d="M20 10h24v12a12 12 0 0 1-24 0z"/><path d="M20 14h-6a6 6 0 0 0 6 10M44 14h6a6 6 0 0 1-6 10"/><path d="M32 34v8M22 54h20M26 42h12M26 42v12M38 42v12"/><path class="spark" d="M8 8l3 3M56 8l-3 3M6 30h4M54 30h4"/>',
+    later: '<rect x="10" y="14" width="44" height="40" rx="5"/><path d="M10 26h44M22 8v10M42 8v10"/><path d="M22 38h6M36 38h6M22 46h6"/>',
+  };
+  function tabsumHTML(rt, openR) {
+    let st, msg, num = '';
+    if (tab) { st = 'later'; msg = `${DAYNAME[tab]}やること`; num = `<b>${dayTasks(tab).length}</b><span class="u">個</span>`; }
+    else if (!rt.length) { st = 'empty'; msg = '今日やることを書こう'; }
+    else {
+      const done = rt.length - openR, r = openR / rt.length;
+      num = `<b>${openR}</b><span class="u">個</span><span class="of">/ ${rt.length}</span>`;
+      if (!openR) { st = 'done'; msg = '全部ぶったおした！'; num = `<b>${done}</b><span class="u">個 やりきった</span>`; }
+      else if (openR === 1) { st = 'last'; msg = 'ラスト1個！いけ！'; }
+      else if (openR === 2 || r <= 1 / 3) { st = 'spurt'; msg = 'あと少し！スパート！'; }
+      else if (done && r <= 2 / 3) { st = 'mid'; msg = 'いい流れ。この調子'; }
+      else { st = 'calm'; msg = 'まずは1つ。落ち着いていこう'; }
+    }
+    const pct = !tab && rt.length ? Math.round(((rt.length - openR) / rt.length) * 100) : 0;
+    return `<div class="sumbox st-${st}"><svg class="ill" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ILL[st]}</svg>
+      <div class="sumtx"><div class="msg">${msg}</div>${num ? `<div class="num">${!tab && rt.length && openR ? '<span class="k">のこり</span>' : ''}${num}</div>` : ''}
+      ${!tab && rt.length ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
+  }
   function renderCarry() {
     const old = S.tasks.filter((t) => !t.parent && t.status === 'open' && t.date < today());
     $('carry').innerHTML = old.length ? `<div class="carry">前の日の残り ${old.length}件。今日もやるものだけ選んで入れる（自動では入れない）。
