@@ -876,13 +876,15 @@
   // 作業画面から一覧へ戻って、カードを壊す
   function finishFromDoing() {
     const t = curTask(); if (!t) return;
-    pauseRun(); clearInterval(timerIv);
-    const id = t.id; run = null; closeSheet();
+    const id = t.id, rest = runIds().length > 1;
+    if (rest) { CV.leave(t); dropParallel(id); } else { pauseRun(); clearInterval(timerIv); run = null; } // 並行中ならタイマーは止めない
+    closeSheet();
     show('today');
     setTimeout(() => {
       const li = list.querySelector(`.card[data-id="${id}"]`); if (!li) return;
       li.scrollIntoView({ block: 'center', behavior: 'smooth' });
       setTimeout(() => destroyTask(task(id), li, {}), 380);
+      if (rest) setTimeout(() => { if (run && curScreen === 'today') { show('doing'); renderDoing(); } }, 380 + 1400); // 壊した後、残りのタスクへ戻る
     }, 250);
   }
 
