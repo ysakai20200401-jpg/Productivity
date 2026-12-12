@@ -299,10 +299,10 @@
 
   // ---------- input ----------
   const input = $('addInput');
-  function autosize() { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; }
+  function autosize() { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; $('addForm').classList.toggle('has-text', !!input.value.trim()); }
   // 虹色の点線枠：入力欄の大きさに合わせる
   (() => {
-    const svg = document.querySelector('.add-field .rainbow'), rect = svg && svg.querySelector('rect'); if (!rect) return;
+    const svg = document.querySelector('.inbox .rainbow'), rect = svg && svg.querySelector('rect'); if (!rect) return;
     const fit = () => { const r = svg.getBoundingClientRect(); rect.setAttribute('width', Math.max(0, r.width - 2)); rect.setAttribute('height', Math.max(0, r.height - 2)); };
     new ResizeObserver(fit).observe(svg); fit();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) svg.querySelectorAll('animateTransform').forEach((x) => x.remove());
