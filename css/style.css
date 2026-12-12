@@ -990,3 +990,14 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .tabsum .u { font-size: 16px; }
 .tabsum .of { font-size: 16px; margin-left: 2px; }
 .dots { justify-content: center; }
+
+/* 背景は動かさない */
+#world .fog { animation: none; }
+/* ラウンドの線はなし */
+#dots { display: none !important; }
+/* 入力の箱：ふだんは細く。ホバー／入力中にいつもの大きさへ */
+.inbox #addForm textarea { transition: min-height .2s, padding .2s, font-size .2s; }
+.inbox:not(:hover):not(:focus-within) #addForm textarea { min-height: 38px; padding: 8px 10px; font-size: 15px; }
+.inbox .stock-row, .inbox #carry { overflow: hidden; max-height: 400px; opacity: 1; transition: max-height .25s, opacity .2s, padding .25s; }
+.inbox:not(:hover):not(:focus-within) .stock-row, .inbox:not(:hover):not(:focus-within) #carry { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; transition-delay: .25s; }
+.inbox:not(:hover):not(:focus-within) #carry .carry { padding-top: 0; padding-bottom: 0; }
