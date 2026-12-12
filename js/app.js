@@ -245,7 +245,7 @@
       num = `<b>${openR}</b><span class="u">個</span><span class="of">/ ${rt.length}</span>`;
       if (!openR) { st = 'done'; msg = '全部ぶったおした！'; num = `<b>${done}</b><span class="u">個 やりきった</span>`; }
       else if (openR === 1) { st = 'last'; msg = 'ラスト1個！いけ！'; }
-      else if (openR === 2 || r <= 1 / 3) { st = 'spurt'; msg = 'あと少し！スパート！'; }
+      else if (done && (openR === 2 || r <= 1 / 3)) { st = 'spurt'; msg = 'あと少し！スパート！'; }
       else if (done && r <= 2 / 3) { st = 'mid'; msg = 'いい流れ。この調子'; }
       else { st = 'calm'; msg = 'まずは1つ。落ち着いていこう'; }
     }
