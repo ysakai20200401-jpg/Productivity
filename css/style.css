@@ -1001,3 +1001,6 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .inbox .stock-row, .inbox #carry { overflow: hidden; max-height: 400px; opacity: 1; transition: max-height .25s, opacity .2s, padding .25s; }
 .inbox:not(:hover):not(:focus-within) .stock-row, .inbox:not(:hover):not(:focus-within) #carry { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; transition-delay: .25s; }
 .inbox:not(:hover):not(:focus-within) #carry .carry { padding-top: 0; padding-bottom: 0; }
+
+/* 名言より上（ロゴ・日付・のこり・壊した）は出さない */
+#today > .top { display: none; }
