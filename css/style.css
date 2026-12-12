@@ -863,8 +863,8 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .dots.hidden { display: none; }
 
 /* ストックのカード */
-.card.stock .row { align-items: center; }
-.card.stock .txt { flex: 1; min-width: 0; text-align: left; cursor: pointer; }
+.card.later .row { align-items: center; }
+.card.later .txt { flex: 1; min-width: 0; text-align: left; cursor: pointer; }
 .today-btn { flex-shrink: 0; background: var(--slab-ink); color: var(--slab); border: none; border-radius: 6px; padding: 8px 12px; font-size: 13px; font-weight: 700; min-height: 36px; }
 .today-btn:hover { background: var(--accent); color: #111; }
 
@@ -883,3 +883,14 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .tagrow .tg:not(.on):hover { color: var(--ink); border-color: var(--accent); }
 .tagrow .tg-add { background: transparent; color: var(--muted); border: 1.5px dashed #3a3a40; }
 .tg-in { width: 8em; background: var(--bg2); border: 1.5px solid var(--accent); border-radius: 4px; color: var(--ink); font-size: 13px; padding: 6px 8px; outline: none; }
+
+/* ストック（モーダル）を開くボタン：タブの右端 */
+.tabs .stock-btn { margin-left: auto; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin-bottom: 7px; min-height: 34px; align-self: center; font-size: 13px; }
+.tabs .stock-btn:hover { border-color: var(--accent); }
+.stock-add input { width: 100%; background: none; border: none; border-bottom: 2px solid color-mix(in srgb, var(--accent) 70%, #3a3a40); color: var(--ink); font-size: 16px; padding: 10px 2px; outline: none; }
+.stock-add input:focus { border-bottom-color: var(--accent); }
+.stock-list { display: flex; flex-direction: column; margin-top: 10px; }
+.srow { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.srow .t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.45; }
+.srow .today-btn { background: var(--bg2); color: var(--ink); border: 1px solid #3a3a40; }
+.srow .today-btn:hover { background: var(--accent); color: #111; border-color: var(--accent); }

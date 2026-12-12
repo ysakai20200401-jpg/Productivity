@@ -128,7 +128,9 @@
   const list = $('list');
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
-  let tab = 'today'; // today | stock（いつかやる箱）
+  let tab = 0; // 0=今日 1=明日 2=明後日。ストックはモーダルで開く
+  const dayTasks = (off) => S.tasks.filter((t) => !t.parent && !t.stock && t.status === 'open' && t.date === addDays(today(), off)).sort(byOrd);
+  const DAYNAME = ['今日', '明日', '明後日'];
   const stockTasks = () => S.tasks.filter((t) => !t.parent && t.stock && t.status === 'open').sort(byOrd);
   // タグ：プリセット＋自分で足したもの
   const PRESET_TAGS = ['簡単そう', '楽しそう', '重そう', '急ぎ'];
@@ -158,11 +160,11 @@
     $('date').textContent = jpDate(today()) + (d.round > 1 ? `　ROUND ${d.round}` : '');
     $('remain').innerHTML = `${openR}<small>/${rt.length}</small>`;
     $('kills').textContent = kills();
-    const stk = stockTasks();
-    $('tabs').innerHTML = `<button class="${tab === 'today' ? 'on' : ''}" data-act="tab" data-t="today">今日<b>${open.length}</b></button><button class="${tab === 'stock' ? 'on' : ''}" data-act="tab" data-t="stock">ストック<b>${stk.length}</b></button>`;
-    $('dots').classList.toggle('hidden', tab === 'stock');
-    input.placeholder = tab === 'stock' ? 'いつかやることをストックする（複数行OK）' : '今日やることを書く（複数行OK）';
-    if (tab === 'stock') { renderStock(stk); return; }
+    $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
+      + `<button class="stock-btn" data-act="stock">ストック<b>${stockTasks().length}</b></button>`;
+    $('dots').classList.toggle('hidden', tab !== 0);
+    input.placeholder = `${DAYNAME[tab]}やることを書く（複数行OK）`;
+    if (tab) { renderFuture(tab); return; }
     // ゴールへの距離
     const next = nextTask();
     $('dots').innerHTML = rt.map((t) => `<i class="${t.status !== 'open' ? 'on' : next && t.id === next.id ? 'next' : ''}"></i>`).join('');
@@ -228,16 +230,44 @@
       <div class="row">${old.slice(0, 8).map((t) => `<button class="chip" data-act="carry" data-id="${t.id}">＋ ${esc(t.text)}</button>`).join('')}
       <button class="linkbtn" data-act="carry-stock">残りはストックへ</button><button class="linkbtn" data-act="carry-drop">残りは手放す</button></div></div>` : '';
   }
-  // ---------- ストック（いつかやる箱） ----------
-  function renderStock(stk) {
+  // ---------- 明日・明後日 ----------
+  function renderFuture(off) {
+    const ts = dayTasks(off);
     $('carry').innerHTML = ''; $('after').innerHTML = '';
-    $('nextline').innerHTML = stk.length ? '<span>いつかやること。「今日へ」で今日の一覧に入る。</span>' : '';
-    list.innerHTML = stk.length ? stk.map((t) => `<li class="group"><div class="card stock nofx" data-id="${t.id}" style="--r:${(t.r / 2).toFixed(2)}deg">
-        <div class="row"><button class="txt tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
+    $('nextline').innerHTML = `<span>${md(addDays(today(), off))}（${DAYNAME[off]}）にやること。「今日へ」で今日の一覧に入る。</span>`;
+    list.innerHTML = ts.length ? ts.map((t) => `<li class="group"><div class="card later nofx" data-id="${t.id}" style="--r:${(t.r / 2).toFixed(2)}deg">
+        <div class="row"><button class="txt tbtn" data-act="later-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
         <button class="today-btn" data-act="to-today" data-id="${t.id}">今日へ →</button></div></div></li>`).join('')
-      : '<li class="empty">ストックは空。いつかやることを、ここに貯めておける。</li>';
+      : `<li class="empty">${DAYNAME[off]}の予定はまだない。下に書くと${DAYNAME[off]}の一覧に入る。</li>`;
     fresh.clear();
-    $('addHint').textContent = 'Enterでストックに追加 / Shift+Enterで改行';
+    $('addHint').textContent = `Enterで${DAYNAME[off]}に追加 / Shift+Enterで改行`;
+  }
+  function laterSheet(t) {
+    const off = [1, 2].find((i) => t.date === addDays(today(), i)) || 1, other = off === 1 ? 2 : 1;
+    sheet(`<h2>${esc(t.text)}</h2><p class="sub">${DAYNAME[off]}にやる予定。</p>
+      ${tagRow(t)}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:18px">
+        <button class="btn" data-act="to-today" data-id="${t.id}">今日やる</button>
+        <button class="btn quiet" data-act="to-day" data-d="${other}" data-id="${t.id}">${DAYNAME[other]}にする</button>
+        <button class="btn quiet" data-act="to-stock" data-id="${t.id}">ストックに入れる</button>
+        <button class="btn quiet" data-act="stock-del" data-id="${t.id}">消す</button></div>`);
+  }
+  // ---------- ストック（いつかやる箱）：モーダルで開く ----------
+  function stockModal(focus) {
+    const stk = stockTasks();
+    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、「今日へ」で今日の一覧に入る。</p>
+      <div class="stock-add"><input id="stockIn" maxlength="80" placeholder="いつかやることを書く（Enterで追加）" enterkeyhint="done" autocomplete="off"></div>
+      <div class="stock-list">${stk.length ? stk.map((t) => `<div class="srow"><button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
+        <button class="today-btn" data-act="to-today" data-id="${t.id}" data-from="stock">今日へ</button></div>`).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
+      <button class="btn small" style="margin-top:16px" data-act="sheet-close">閉じる</button>`);
+    const i = $('stockIn');
+    i.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault(); const v = i.value.trim(); if (!v) return;
+      const t = newTask(v.slice(0, 80)); t.stock = true; t.date = null; S.tasks.push(t); save(); render();
+      FX.sound.add(); FX.haptic(6); stockModal(true);
+    });
+    if (focus) setTimeout(() => $('stockIn') && $('stockIn').focus(), 30);
   }
   function toToday(t) {
     const d = day(), rt = roundTasks();
@@ -252,12 +282,19 @@
     kids(t.id).forEach((k) => { k.date = null; });
     if (day().nextId === t.id) day().nextId = null;
   }
+  function toDay(t, off) {
+    if (!off) return toToday(t);
+    t.stock = false; t.date = addDays(today(), off); t.round = 1; t.ord = Date.now();
+    kids(t.id).forEach((k) => { k.date = t.date; k.round = 1; });
+    if (day().nextId === t.id) day().nextId = null;
+  }
   function stockSheet(t) {
-    sheet(`<h2>${esc(t.text)}</h2><p class="sub">ストックの中。タグをつけておくと、今日やるものを選びやすい。</p>
+    sheet(`<button class="linkbtn" data-act="stock" style="margin:-6px 0 8px">‹ ストック一覧</button><h2>${esc(t.text)}</h2><p class="sub">タグをつけておくと、やるものを選びやすい。</p>
       ${tagRow(t)}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:18px">
-        <button class="btn" data-act="to-today" data-id="${t.id}">今日やる</button>
-        <button class="btn quiet" data-act="stock-del" data-id="${t.id}">消す</button></div>`);
+        <button class="btn" data-act="to-today" data-id="${t.id}" data-from="stock">今日やる</button>
+        <div class="two"><button class="btn quiet" data-act="to-day" data-d="1" data-id="${t.id}">明日やる</button><button class="btn quiet" data-act="to-day" data-d="2" data-id="${t.id}">明後日やる</button></div>
+        <button class="btn quiet" data-act="stock-del" data-id="${t.id}" data-from="stock">消す</button></div>`);
   }
 
   // ---------- input ----------
@@ -271,8 +308,8 @@
   function addFromInput() {
     const lines = input.value.split(/\n/).map((s) => s.replace(/^[\s・\-*●□☐✓\d.)、]+/, '').trim()).filter(Boolean);
     if (!lines.length) return;
-    if (tab === 'stock') {
-      lines.forEach((l) => { const t = newTask(l.slice(0, 80)); t.stock = true; t.date = null; S.tasks.push(t); });
+    if (tab) {
+      lines.forEach((l) => { const t = newTask(l.slice(0, 80)); t.date = addDays(today(), tab); t.round = 1; S.tasks.push(t); });
       input.value = ''; autosize(); save(); render(); FX.sound.add(); FX.haptic(8);
       requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
       return;
@@ -925,13 +962,21 @@
       }
       case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; openKids(tk.id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
       case 'sub-open': openSubInput(b.dataset.id); break;
-      case 'tab': tab = b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
-      case 'to-today': { const tk = task(b.dataset.id); if (!tk) break; toToday(tk); save(); closeSheet(); render(); FX.sound.add(); FX.haptic(8); toast(`「${tk.text.slice(0, 14)}」を今日に入れた`); break; }
+      case 'tab': tab = +b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
+      case 'stock': stockModal(); break;
+      case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
+      case 'to-stock': { const tk = task(b.dataset.id); if (!tk) break; toStock(tk); save(); closeSheet(); render(); toast('ストックに入れた'); break; }
+      case 'to-day': { const tk = task(b.dataset.id), off = +b.dataset.d; if (!tk) break; toDay(tk, off); save(); closeSheet(); render(); FX.sound.add(); toast(`「${tk.text.slice(0, 14)}」を${DAYNAME[off]}に入れた`); break; }
+      case 'to-today': {
+        const tk = task(b.dataset.id); if (!tk) break; toToday(tk); save(); render(); FX.sound.add(); FX.haptic(8);
+        if (b.dataset.from === 'stock') stockModal(); else closeSheet();
+        toast(`「${tk.text.slice(0, 14)}」を今日に入れた`); break;
+      }
       case 'stock-open': { const tk = task(b.dataset.id); if (tk) stockSheet(tk); break; }
       case 'stock-del': {
         const tk = task(b.dataset.id); if (!tk) break;
         const gone = S.tasks.filter((x) => x.id === tk.id || x.parent === tk.id);
-        S.tasks = S.tasks.filter((x) => !gone.includes(x)); save(); closeSheet(); render();
+        S.tasks = S.tasks.filter((x) => !gone.includes(x)); save(); render(); if (b.dataset.from === 'stock') stockModal(); else closeSheet();
         toast('消した', () => { S.tasks.push(...gone); save(); render(); }); break;
       }
       case 'end-stock': { const tk = et(); toStock(tk); save(); show('today'); toast('ストックに戻した'); break; }
