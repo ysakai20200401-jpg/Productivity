@@ -41,6 +41,16 @@
   <nav class="tabs" id="tabs"></nav>
   <div class="dots" id="dots"></div>
   <section class="ign hidden" id="ign"></section>
+  <form class="add" id="addForm" autocomplete="off">
+    <div class="add-box">
+      <div class="add-field">
+        <svg class="rainbow" aria-hidden="true"><defs><linearGradient id="rbw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a5f"/><stop offset=".2" stop-color="#ffd23f"/><stop offset=".4" stop-color="#3ee6b5"/><stop offset=".6" stop-color="#4fb3ff"/><stop offset=".8" stop-color="#a879ff"/><stop offset="1" stop-color="#ff5a5f"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="6s" repeatCount="indefinite"/></linearGradient></defs><rect x="1" y="1" rx="10" ry="10"/></svg>
+      <textarea id="addInput" rows="1" placeholder="今日やることを書く（複数行OK）" maxlength="400" enterkeyhint="done"></textarea>
+      </div>
+      <button type="submit" class="add-go" aria-label="追加">追加</button>
+    </div>
+    <div class="hint"><span id="addHint">まず3〜5個。Enterで追加 / Shift+Enterで改行</span><span id="roundLbl"></span></div>
+  </form>
   <div id="carry"></div>
 
   <div class="nextline" id="nextline"></div>
@@ -49,13 +59,6 @@
 </main>
 
 <nav class="foot" id="foot">
-  <form class="add" id="addForm" autocomplete="off">
-    <div class="add-box">
-      <textarea id="addInput" rows="1" placeholder="今日やることを書く（複数行OK）" maxlength="400" enterkeyhint="done"></textarea>
-      <button type="submit" class="add-go" aria-label="追加">追加</button>
-    </div>
-    <div class="hint"><span id="addHint">まず3〜5個。Enterで追加 / Shift+Enterで改行</span><span id="roundLbl"></span></div>
-  </form>
   <div class="foot-btns">
   <button id="btnReset" class="btn-reset" title="30秒のミニゲームで気分を切り替える">RESET</button>
   <button id="btnClose">今日を閉じる</button>

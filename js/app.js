@@ -300,6 +300,13 @@
   // ---------- input ----------
   const input = $('addInput');
   function autosize() { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; }
+  // 虹色の点線枠：入力欄の大きさに合わせる
+  (() => {
+    const svg = document.querySelector('.add-field .rainbow'), rect = svg && svg.querySelector('rect'); if (!rect) return;
+    const fit = () => { const r = svg.getBoundingClientRect(); rect.setAttribute('width', Math.max(0, r.width - 2)); rect.setAttribute('height', Math.max(0, r.height - 2)); };
+    new ResizeObserver(fit).observe(svg); fit();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) svg.querySelectorAll('animateTransform').forEach((x) => x.remove());
+  })();
   input.addEventListener('input', autosize);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); addFromInput(); }
@@ -311,7 +318,6 @@
     if (tab) {
       lines.forEach((l) => { const t = newTask(l.slice(0, 80)); t.date = addDays(today(), tab); t.round = 1; S.tasks.push(t); });
       input.value = ''; autosize(); save(); render(); FX.sound.add(); FX.haptic(8);
-      requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
       return;
     }
     const d = day(), rt = roundTasks();
@@ -319,7 +325,7 @@
     if (d.closed) d.closed = false;
     lines.forEach((l) => { const t = newTask(l.slice(0, 80)); S.tasks.push(t); fresh.add(t.id); });
     input.value = ''; autosize(); save(); render();
-    requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })); // 足したカードを入力欄の上に見せる
+    requestAnimationFrame(() => { const c = list.querySelectorAll('.card:not(.sub)'); const last = c[c.length - 1]; if (last && last.getBoundingClientRect().bottom > innerHeight - 90) last.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
     FX.sound.add(); FX.haptic(8);
     IG && IG.event(lines.some((l) => /曲|作曲|音楽|デザイン|作品|創作|描く|絵|脚本|小説|動画/.test(l)) ? 'creative' : 'add');
   }
