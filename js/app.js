@@ -153,7 +153,15 @@
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, armIdle, { passive: true }));
   armIdle();
 
+  // 日付が変わったら、取り組んでいたタスクは今日へ引き継ぐ（サブタスクも一緒に）。手を付けていない残りは「前の日の残り」から手動で
+  function autoCarry() {
+    let running = []; try { running = run ? run.ids : []; } catch (e) { /* 起動直後（run 宣言前）は空 */ }
+    const ids = Carry.pick(S.tasks, today(), running); if (!ids.length) return;
+    ids.forEach((id) => { const tk = task(id); tk.date = today(); tk.round = day().round; openKids(id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); });
+    save();
+  }
   function render() {
+    autoCarry();
     if (curScreen === 'today') document.body.dataset.mood = 'today';
     const d = day(), rt = roundTasks(), open = openToday();
     const openR = rt.filter((t) => t.status === 'open').length;
@@ -1255,7 +1263,7 @@
   list.addEventListener('contextmenu', (e) => e.preventDefault());
   // 日付が変わったら描き直す
   let lastDay = today();
-  setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (curScreen === 'today' || curScreen === 'closed') show('today'); } }, 30000);
+  setInterval(() => { if (today() !== lastDay) { lastDay = today(); autoCarry(); if (curScreen === 'today' || curScreen === 'closed') show('today'); } }, 30000);
 
   // ================= GAME（切り替え / WAKE UP）：作業状態とポモドーロを止めて保存 → 仕事に戻るときだけ残り時間から再開 =================
   let WK = null;
