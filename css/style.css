@@ -826,3 +826,18 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .foot .add textarea { min-height: 40px; padding: 8px 0; font-size: 17px; }
 .add-go { height: 40px; border-radius: 99px; }
 .foot .add-go { background: var(--accent); color: #111; border: none; padding: 0 18px; }
+/* 入力欄はボタン類の上。テキスト欄そのものを枠にし、追加ボタンは枠の外の右下に寄せる */
+.foot .add { order: 0; }
+.foot .foot-btns { order: 1; }
+.foot .add-box { background: none; border: none; box-shadow: none; padding: 0; border-radius: 0; gap: 8px; align-items: flex-end; }
+.foot .add-box:focus-within { box-shadow: none; }
+.foot .add textarea {
+  flex: 1; min-width: 0; background: var(--bg2); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, #3a3a40);
+  border-radius: 16px; padding: 10px 16px; min-height: 46px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 18px var(--glow), 0 0 42px color-mix(in srgb, var(--accent) 12%, transparent);
+  animation: addGlow 3.2s ease-in-out infinite; transition: border-color .2s, box-shadow .2s;
+}
+.foot .add textarea:focus { border-color: var(--accent); animation: none; box-shadow: 0 0 0 4px var(--glow), 0 0 28px color-mix(in srgb, var(--accent) 35%, transparent); }
+@keyframes addGlow { 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 56px color-mix(in srgb, var(--accent) 16%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .foot .add textarea { animation: none; } }
+.foot .add-go { height: 46px; border-radius: 14px; padding: 0 16px; margin-bottom: 0; }
