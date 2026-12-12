@@ -14,6 +14,7 @@
     const GN = { reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mix: 'QUICK MIX', homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING' };
     const AR = () => window.Arcade;
     const AS = () => (ctx.S().arcade ||= { diff: 'easy', chickenMode: 'brake', twoTap: false, guide: false, brainHard: false });
+    const retLabel = () => (W() && W().from === 'list' ? '一覧に戻る' : '仕事に戻る');
     let course = null; // FULL RUSH の進行 { steps, i, judge }
     let game = null; // 実行中のゲーム { stop() }
 
@@ -40,7 +41,7 @@
           <button class="wk-state st-sleepy" data-wk="sleepy"><i>💤</i><b>眠気がする</b><small>ぼんやり・まぶたが重い</small></button>
         </div>
         ${timerNote()}
-        <div class="wk-sub"><button data-wk="ret">仕事に戻る</button></div>`);
+        <div class="wk-sub"><button data-wk="ret">${retLabel()}</button></div>`);
     }
     function switchView() {
       mark('state', 'switch');
@@ -156,7 +157,7 @@
         <p class="wk-lead">深く息を吸って、吐く。次にやることを1つだけ見る。</p>
         ${info ? `<div class="wk-back"><div class="wk-bk">${esc(info.title)}${info.mission ? `<span>MISSION · ${esc(info.mission)}</span>` : ''}${info.next ? `<span>次の一手 · ${esc(info.next)}</span>` : ''}</div></div>` : ''}
         <div class="rush-count display" id="rushCnt">10</div>
-        <div class="wk-btns"><button class="btn" data-wk="ret" data-s="ok">今すぐ仕事に戻る</button></div>`);
+        <div class="wk-btns"><button class="btn" data-wk="ret" data-s="ok">今すぐ${retLabel()}</button></div>`);
       const iv = setInterval(() => { left--; const el = $('rushCnt'); if (!el || !course) { clearInterval(iv); return; } el.textContent = left; if (left <= 0) { clearInterval(iv); const n = course.results.filter((r) => r.note !== 'スキップ').length; endView({ game: 'rush', note: `FULL RUSH 完走 · ${n}ステージ` }); } }, 1000);
       game = { stop() { clearInterval(iv); } };
     }
@@ -567,7 +568,7 @@
         </div>
         ${timerNote()}
         <div class="wk-btns">
-          <button class="btn" data-wk="ret">戻った。仕事に戻る</button>
+          <button class="btn" data-wk="ret">戻った。${retLabel()}</button>
           <button class="btn quiet" data-wk="rest">もっと休む</button>
         </div>`);
     }

@@ -161,7 +161,10 @@
     $('remain').innerHTML = `${openR}<small>/${rt.length}</small>`;
     $('kills').textContent = kills();
     $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
-      + `<button class="stock-btn" data-act="stock" title="ストック" aria-label="ストック（${stockTasks().length}件）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg>${stockTasks().length ? `<b>${stockTasks().length}</b>` : ''}</button>`;
+      + `<span class="top-acts"><button class="ico-btn" data-act="dash" title="今日の生産性" aria-label="今日の生産性（ダッシュボード）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-6"/></svg></button>`
+      + `<button class="ico-btn game" data-act="wake" title="GAME" aria-label="GAME（気分を切り替える）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.3" r="1" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.7" r="1" fill="currentColor" stroke="none"/></svg></button></span>`;
+    const sf = $('stockFab'), sn = stockTasks().length;
+    sf.setAttribute('aria-label', `ストック（${sn}件）`); sf.querySelector('b').textContent = sn || '';
     $('dots').classList.toggle('hidden', tab !== 0);
     $('tabsum').innerHTML = tabsumHTML(rt, openR);
     $('stockN').textContent = stockTasks().length || '';
@@ -678,7 +681,7 @@
 
   // ================= 画面遷移 =================
   let curScreen = 'today';
-  const SCREENS = ['entry', 'define', 'doing', 'game', 'restart', 'rest', 'wake', 'closed'];
+  const SCREENS = ['entry', 'define', 'doing', 'game', 'restart', 'rest', 'wake', 'closed', 'dash'];
   function show(name) {
     curScreen = name;
     if (IG) IG.setScreen(name);
@@ -686,6 +689,7 @@
     SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
     $('dock').classList.toggle('hidden', name !== 'doing');
     $('foot').classList.toggle('hidden', name !== 'today');
+    $('stockFab').classList.toggle('hidden', name !== 'today');
     if (name !== 'today') { const el = $(name); el.classList.remove('screen-enter'); void el.offsetWidth; el.classList.add('screen-enter'); el.scrollTop = 0; }
     if (name === 'today') render();
   }
@@ -754,7 +758,12 @@
     CV.enter(t);
   }
   function curTask() { return run && task(run.id); }
-  function pauseRun() { const t = curTask(); if (run && run.seg && t) { t.work += Date.now() - run.seg; run.seg = null; save(); } }
+  // ダッシュボード用：時間の記録（作業・ゲーム・休憩）。日ごとの記録として同期される
+  function logTime(what, start, end, extra) {
+    if (!start || !(end - start >= 5000)) return; // 5秒未満は記録しない
+    S.log.push({ id: uid(), at: start, end, date: ymd(new Date(start)), kind: 'time', what, ...extra });
+  }
+  function pauseRun() { const t = curTask(); if (run && run.seg && t) { const now = Date.now(); t.work += now - run.seg; logTime('work', run.seg, now, { taskId: t.id, text: t.text }); run.seg = null; save(); } }
   function resumeRun() { if (run && !run.seg) run.seg = Date.now(); }
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
   // ---------- ポモドーロ：25分集中 → 3分リセット → 25分…（まず5分なら 5分 → 20分 → 3分 → 25分…） ----------
@@ -776,6 +785,7 @@
       if (onDoing()) breakSheet();
     } else {
       if ($('breakSheet')) closeSheet();
+      logTime('rest', p.end - p.total, Date.now(), { label: 'ポモドーロ休憩' });
       resumeRun(); pomoStart('work', WORK, '集中');
       FX.sound.whoosh(); FX.haptic([10, 30, 20]); FX.banner('<small>RESET OK</small>次の25分', 'stage');
     }
@@ -826,12 +836,12 @@
   }
 
   // ================= RESET（ミニゲーム） =================
-  let restReturn = 'restart', gameFrom = null;
+  let restReturn = 'restart', gameFrom = null, gameAt = 0;
   function startReset(game) {
     const t = curTask();
     pauseRun(); pomoHold(); closeSheet();
     if (t) { (t.resets ||= []).push(Date.now()); save(); }
-    S.lastGame = game; save();
+    S.lastGame = game; gameAt = Date.now(); save();
     gameFrom = t ? t.id : null; nudge = false; afterReset = true;
     show('game'); document.body.dataset.mood = 'today';
     FX.audio();
@@ -839,7 +849,7 @@
     $('gameSwitch').textContent = game === 'smash' ? 'WIPE にする' : 'SMASH にする';
   }
   let gameViaWake = false; // GAME ボタン（WAKE セッション）から始めた SMASH / WIPE
-  function onGameEnd() { Games.stop(); if (gameViaWake && S.wake) { gameViaWake = false; WK.resume({ game: S.lastGame, note: (S.lastGame === 'wipe' ? 'WIPE' : 'SMASH') + ' で切り替えた' }); } else { gameViaWake = false; openRestart(); } }
+  function onGameEnd() { Games.stop(); if (gameViaWake && S.wake) { gameViaWake = false; WK.resume({ game: S.lastGame, note: (S.lastGame === 'wipe' ? 'WIPE' : 'SMASH') + ' で切り替えた' }); } else { gameViaWake = false; logTime('game', gameAt, Date.now(), { game: S.lastGame }); gameAt = 0; save(); openRestart(); } }
   function wakePlay(g) { // タイマーは wakeStart で止めて保存済み
     const t = curTask() || (S.wake && task(S.wake.taskId));
     if (t) { (t.resets ||= []).push(Date.now()); }
@@ -1034,6 +1044,7 @@
       case 'sub-open': openSubInput(b.dataset.id); break;
       case 'tab': tab = +b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
       case 'stock': stockModal(); break;
+      case 'dash': DB.open(); break;
       case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
       case 'to-stock': { const tk = task(b.dataset.id); if (!tk) break; toStock(tk); save(); closeSheet(); render(); toast('ストックに入れた'); break; }
       case 'stock-pick': stockModal(); break;
@@ -1147,8 +1158,10 @@
     show('doing'); pomoGo(); if (!run || !run.pomo || run.pomo.phase === 'work') resumeRun(); startTimer(); renderDoing();
   }
 
-  $('btnReset').onclick = resetMenu;
   $('btnClose').onclick = closeSheetDay;
+  const DB = DashEngine({ esc, S: () => S, task: (id) => task(id), show: (n) => show(n) });
+  // ストックの丸ボタンは、下の入力欄にかぶらない高さに浮かせる
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--footH', $('foot').offsetHeight + 'px')).observe($('foot'));
   $('btnHistory').onclick = historySheet;
   $('btnSettings').onclick = settingsSheet;
   document.addEventListener('keydown', (e) => {
@@ -1169,7 +1182,8 @@
   function wakeStart() {
     if (S.wake) { WK.open(); return; } // 多重起動しない
     const fromDoing = curScreen === 'doing' && curTask();
-    const t = fromDoing ? curTask() : task(entryId); if (!t) return;
+    const fromList = curScreen === 'today';
+    const t = fromDoing ? curTask() : fromList ? null : task(entryId); if (!t && !fromList) return;
     let snap = null;
     if (fromDoing && run.pomo) {
       const p = run.pomo, wasRunning = p.left == null, left = Math.max(0, pomoLeft(p));
@@ -1178,17 +1192,19 @@
     }
     if (fromDoing) pauseRun(); // 作業時間に WAKE UP の時間を足さない
     closeSheet();
-    S.wake = { id: uid(), taskId: t.id, from: fromDoing ? 'doing' : 'entry', snap, at: Date.now(), mode: null, game: null };
+    S.wake = { id: uid(), taskId: t ? t.id : null, from: fromDoing ? 'doing' : fromList ? 'list' : 'entry', snap, at: Date.now(), mode: null, game: null };
     save(); FX.haptic(10);
     WK.open();
   }
   function wakeLog(w, how) {
     (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), state: w.state || null, mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
+    logTime(w.mode === 'rest' ? 'rest' : w.mode === 'body' ? 'move' : 'game', w.at, Date.now(), { game: w.game, mode: w.mode, taskId: w.taskId });
     if (S.wakeLog.length > 200) S.wakeLog = S.wakeLog.slice(-200);
   }
   function wakeReturn() {
     const w = S.wake; if (!w) return; // 復帰は一度だけ
     S.wake = null; wakeLog(w, 'return'); save();
+    if (w.from === 'list') { show('today'); return; }
     const t = task(w.taskId);
     if (!t || t.status !== 'open') { run = null; clearInterval(timerIv); show('today'); toast('元のタスクはもう終わっている'); return; }
     if (w.from === 'entry') { openEntry(t.id); return; }
@@ -1252,6 +1268,7 @@
     backToDoing: () => backToDoing(),
     startThinking: (R) => startThinking(R, false) });
   if (S.tasks.filter((t) => !t.parent).reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
+  if (S.wake && S.wake.from === 'list') { wakeLog(S.wake, 'reload'); S.wake = null; save(); }
   if (S.wake && task(S.wake.taskId)) WK.resume(); // 再読み込みしても、止めた残り時間と作業状態を保つ
   else if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
   autosize();

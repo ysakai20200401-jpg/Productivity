@@ -63,13 +63,16 @@
 
 <nav class="foot" id="foot">
   <div class="foot-btns">
-  <button id="btnReset" class="btn-reset" title="30秒のミニゲームで気分を切り替える">RESET</button>
   <button id="btnClose">今日を閉じる</button>
   <button id="btnHistory">履歴</button>
   <button id="btnSettings">設定</button>
   <button id="btnInstall" class="hidden">Macアプリにする</button>
   </div>
 </nav>
+<button id="stockFab" class="stock-fab" data-act="stock" title="ストック" aria-label="ストック"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg><b></b></button>
+
+<!-- DASHBOARD（その日の生産性） -->
+<section class="screen hidden" id="dash"><div class="inner" id="dashInner"></div></section>
 
 <!-- STAGE ENTRY -->
 <section class="screen hidden" id="entry">
@@ -112,6 +115,7 @@
 <script src="js/arcade.js"></script>
 <script src="js/wake.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/dash.js"></script>
 <script src="js/app.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/pwa.js"></script>
