@@ -1037,6 +1037,7 @@
       case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
       case 'to-stock': { const tk = task(b.dataset.id); if (!tk) break; toStock(tk); save(); closeSheet(); render(); toast('ストックに入れた'); break; }
       case 'stock-pick': stockModal(); break;
+      case 'plan': PL.open(); break;
       case 'to-day': {
         const tk = task(b.dataset.id), off = +b.dataset.d; if (!tk) break; toDay(tk, off); save(); render(); FX.sound.add(); FX.haptic(8);
         if (b.dataset.from === 'stock' && stockTasks().length) stockModal(); else closeSheet();
@@ -1212,6 +1213,21 @@
       const f = CV.focus(t), m = f && f.mid && task(f.mid);
       return { title: t.text, mission: m && m.status === 'open' ? m.text : '', next: CV.nextMove(t) || '' };
     } });
+
+  // ================= PLAN（AIとまとめて作る） =================
+  function createPlanned(items) {
+    let n = 0, later = 0;
+    if (items.some((x) => !x.day)) { const d = day(), rt = roundTasks(); if (rt.length && rt.every((t) => t.status !== 'open')) d.round++; if (d.closed) d.closed = false; }
+    items.forEach((it) => {
+      const t = newTask(it.text.slice(0, 80));
+      if (it.day) { t.date = addDays(today(), it.day); t.round = 1; later++; } else fresh.add(t.id);
+      S.tasks.push(t); n++;
+      (it.missions || []).forEach((m, i) => { const k = newTask(m.slice(0, 80)); k.parent = t.id; k.date = t.date; k.round = t.round; k.ord = Date.now() + i; S.tasks.push(k); });
+    });
+    save(); render(); FX.sound.add(); FX.haptic([8, 30, 8]);
+    toast(`${n}個 作った${later ? `（うち${later}個は明日以降のタブ）` : ''}`);
+  }
+  const PL = PlanEngine({ esc, sheet, closeSheet, toast, create: createPlanned });
 
   // ================= boot =================
   if (window.IgniteEngine) {

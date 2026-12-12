@@ -1,6 +1,6 @@
 /* オフラインでも開けるように、アプリの部品を端末に置いておく */
-const CACHE = 'bukkowasu-v41';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/fx.js', 'js/games.js', 'js/app.js', 'js/desktop.js', 'js/pwa.js', 'js/quotes.js', 'js/ignite.js', 'js/converge.js', 'js/wake.js',
+const CACHE = 'bukkowasu-v42';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/fx.js', 'js/games.js', 'js/app.js', 'js/desktop.js', 'js/pwa.js', 'js/quotes.js', 'js/ignite.js', 'js/converge.js', 'js/wake.js', 'js/plan.js',
   'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
