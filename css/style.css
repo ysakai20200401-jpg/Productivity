@@ -1062,3 +1062,6 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .here svg.l { transform: rotate(-4deg); }
 .here svg.r { transform: scaleX(-1) rotate(-4deg); }
 .inbox { margin-top: 48px; }
+/* ↘ ここから！ ↙（お尻は外側、先は内側の入力欄へ） */
+.here svg.l { transform: scaleX(-1) rotate(-6deg); }
+.here svg.r { transform: rotate(-6deg); }
