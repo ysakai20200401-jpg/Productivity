@@ -717,7 +717,6 @@
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
         <button class="btn quiet small" data-act="end-drop">やめる</button>
         <button class="btn quiet small" data-act="end-release">延期する</button>
-        <button class="btn quiet small wake-btn" data-act="wake">眠い！</button>
         ${t.parent ? '' : '<button class="btn quiet small" data-act="end-stock">ストックに戻す</button>'}
         ${t.parent ? '' : `<button class="btn quiet small" data-act="sub-from-entry">${kids(t.id).length ? 'ミッションを足す' : 'ミッションに分ける'}</button>`}
       </div>
@@ -839,7 +838,16 @@
     Games.start(game, onGameEnd);
     $('gameSwitch').textContent = game === 'smash' ? 'WIPE にする' : 'SMASH にする';
   }
-  function onGameEnd() { Games.stop(); openRestart(); }
+  let gameViaWake = false; // GAME ボタン（WAKE セッション）から始めた SMASH / WIPE
+  function onGameEnd() { Games.stop(); if (gameViaWake && S.wake) { gameViaWake = false; WK.resume({ game: S.lastGame, note: (S.lastGame === 'wipe' ? 'WIPE' : 'SMASH') + ' で切り替えた' }); } else { gameViaWake = false; openRestart(); } }
+  function wakePlay(g) { // タイマーは wakeStart で止めて保存済み
+    const t = curTask() || (S.wake && task(S.wake.taskId));
+    if (t) { (t.resets ||= []).push(Date.now()); }
+    S.lastGame = g; save(); nudge = false; gameViaWake = true;
+    show('game'); document.body.dataset.mood = 'today'; FX.audio();
+    Games.start(g, onGameEnd);
+    $('gameSwitch').textContent = g === 'smash' ? 'WIPE にする' : 'SMASH にする';
+  }
   $('gameExit').onclick = onGameEnd;
   $('gameSwitch').onclick = () => startResetSwitch(S.lastGame === 'smash' ? 'wipe' : 'smash');
   function startResetSwitch(g) { S.lastGame = g; save(); Games.start(g, onGameEnd); $('gameSwitch').textContent = g === 'smash' ? 'WIPE にする' : 'SMASH にする'; }
@@ -1155,7 +1163,7 @@
   let lastDay = today();
   setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (curScreen === 'today' || curScreen === 'closed') show('today'); } }, 30000);
 
-  // ================= WAKE UP（眠い！）：作業状態とポモドーロを止めて保存 → 仕事に戻るときだけ残り時間から再開 =================
+  // ================= GAME（切り替え / WAKE UP）：作業状態とポモドーロを止めて保存 → 仕事に戻るときだけ残り時間から再開 =================
   let WK = null;
   function wakeStart() {
     if (S.wake) { WK.open(); return; } // 多重起動しない
@@ -1174,7 +1182,7 @@
     WK.open();
   }
   function wakeLog(w, how) {
-    (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
+    (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), state: w.state || null, mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
     if (S.wakeLog.length > 200) S.wakeLog = S.wakeLog.slice(-200);
   }
   function wakeReturn() {
@@ -1198,7 +1206,7 @@
     if (run && w && run.id === w.taskId) { pauseRun(); clearInterval(timerIv); run = null; }
     show('today');
   }
-  WK = WakeEngine({ esc, save, S: () => S, task: (id) => task(id), show: (n) => show(n), ret: wakeReturn, leave: wakeLeave,
+  WK = WakeEngine({ esc, save, S: () => S, task: (id) => task(id), show: (n) => show(n), ret: wakeReturn, leave: wakeLeave, play: wakePlay,
     info(id) {
       const t = task(id); if (!t) return null;
       const f = CV.focus(t), m = f && f.mid && task(f.mid);

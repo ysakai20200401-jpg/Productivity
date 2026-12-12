@@ -1,5 +1,5 @@
-/* WAKE UP ENGINE：軽い眠気から活動へ切り替える（v0.3 MVP）
-   ONE FOCUS 起動 → REACTION / BRAIN IGNITION / BODY BOOST / REST・NAP → 状態確認 → 仕事に戻る
+/* GAME（切り替え / WAKE UP ENGINE v0.3 MVP）
+   今の状態（頭を切り替えたい / 眠気がする）→ SMASH・WIPE / REACTION / BRAIN IGNITION / BODY BOOST / REST・NAP → REACTION / BRAIN IGNITION / BODY BOOST / REST・NAP → 状態確認 → 仕事に戻る
    作業状態の保存・ポモドーロの一時停止と再開は app.js 側（ctx.ret / ctx.leave）が受け持つ。 */
 (function () {
   window.WakeEngine = function (ctx) {
@@ -24,33 +24,46 @@
     function lastGame() { return ctx.S().wakeGame || 'reaction'; }
     function mark(k, v) { const w = W(); if (w) { w[k] = v; ctx.save(); } }
 
-    // ---------- ONE FOCUS：今、どんな状態？ ----------
+    // ---------- GAME：今、どんな状態？ → ゲームを選ぶ ----------
     function open() { stopGame(); ctx.show('wake'); mood('wake'); focusView(); }
-    function resume() { stopGame(); ctx.show('wake'); mood('wake'); endView(); }
+    function resume(res) { stopGame(); ctx.show('wake'); mood('wake'); endView(res); }
     function focusView() {
+      paint(`<div class="wk-k">GAME</div>
+        <h2 class="wk-q display">今、どんな状態？</h2>
+        <div class="wk-opts wk-two">
+          <button class="wk-state st-switch" data-wk="switch"><i>⚡</i><b>頭を切り替えたい</b><small>モヤモヤ・行き詰まり・飽きた</small></button>
+          <button class="wk-state st-sleepy" data-wk="sleepy"><i>💤</i><b>眠気がする</b><small>ぼんやり・まぶたが重い</small></button>
+        </div>
+        ${timerNote()}
+        <div class="wk-sub"><button data-wk="ret">仕事に戻る</button></div>`);
+    }
+    function switchView() {
+      mark('state', 'switch');
+      const lg = ctx.S().lastGame;
+      paint(`<div class="wk-k">GAME · 切り替え</div><h2 class="wk-q display">どれで切り替える？</h2>
+        <div class="wk-opts">
+          <button class="wk-opt ${lg !== 'wipe' ? 'cur' : ''}" data-wk="play" data-g="smash"><b>💥 SMASH</b><small>何も考えずに壊す（衝撃・発散）</small></button>
+          <button class="wk-opt ${lg === 'wipe' ? 'cur' : ''}" data-wk="play" data-g="wipe"><b>🫧 WIPE</b><small>曇りを拭って晴らす（混乱 → 明快）</small></button>
+          <button class="wk-opt" data-wk="g" data-g="brain"><b>🧮 BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
+        </div>
+        <div class="wk-sub"><button data-wk="focus">← 戻る</button></div>`);
+    }
+    function sleepyView() {
+      mark('state', 'sleepy');
       const w = W(), t = w && ctx.task(w.taskId);
-      const recent = (ctx.S().wakeLog || []).filter((l) => l.taskId === (w && w.taskId) && Date.now() - l.at < 45 * 60000).length;
+      const recent = (ctx.S().wakeLog || []).filter((l) => l.taskId === (w && w.taskId) && l.state !== 'switch' && Date.now() - l.at < 45 * 60000).length;
       const hint = t && recent >= 2 && !t.wakeHinted;
       if (hint) { t.wakeHinted = true; ctx.save(); }
-      paint(`<div class="wk-k">WAKE UP</div>
-        <h2 class="wk-q display">今、どんな状態？</h2>
+      const lg = lastGame();
+      paint(`<div class="wk-k">GAME · WAKE UP</div><h2 class="wk-q display">どれで目を覚ます？</h2>
         <div class="wk-opts">
-          <button class="wk-main" data-wk="quick"><b>少しぼんやりする</b><small>${GN[lastGame()]}（30秒ほど）をすぐ始める</small></button>
-          <button class="wk-opt" data-wk="body"><b>身体を動かしたい</b><small>BODY BOOST：立って軽く歩く・約3分</small></button>
-          <button class="wk-opt" data-wk="rest"><b>かなり眠い。休みたい</b><small>仮眠・休息へ</small></button>
+          <button class="wk-opt ${lg === 'reaction' ? 'cur' : ''}" data-wk="g" data-g="reaction"><b>👆 REACTION</b><small>光ったターゲットを押す・30秒</small></button>
+          <button class="wk-opt ${lg === 'brain' ? 'cur' : ''}" data-wk="g" data-g="brain"><b>🧮 BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
+          <button class="wk-opt" data-wk="body"><b>🚶 BODY BOOST</b><small>立って軽く歩く・約3分</small></button>
+          <button class="wk-opt wk-restopt" data-wk="rest"><b>😴 かなり眠い。休みたい</b><small>仮眠・休息へ</small></button>
         </div>
         <p class="wk-note">寝落ちしそう・睡眠不足のときは、ゲームより休息を優先して。</p>
-        ${hint ? '<p class="wk-hint">この仕事で何度か「眠い！」を押しているね。ゲームより、少し休むほうが合っているかも。</p>' : ''}
-        ${timerNote()}
-        <div class="wk-sub"><button data-wk="pick">ゲームを変える</button><button data-wk="ret">仕事に戻る</button></div>`);
-    }
-    function pickView() {
-      paint(`<div class="wk-k">WAKE UP · QUICK</div><h2 class="wk-q display">どれで切り替える？</h2>
-        <div class="wk-opts">
-          <button class="wk-opt ${lastGame() === 'reaction' ? 'cur' : ''}" data-wk="g" data-g="reaction"><b>REACTION</b><small>光ったターゲットを押す・30秒</small></button>
-          <button class="wk-opt ${lastGame() === 'brain' ? 'cur' : ''}" data-wk="g" data-g="brain"><b>BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
-          <button class="wk-opt" data-wk="body"><b>BODY BOOST</b><small>立って軽く歩く・約3分</small></button>
-        </div>
+        ${hint ? '<p class="wk-hint">この仕事で何度か眠気を感じているね。ゲームより、少し休むほうが合っているかも。</p>' : ''}
         <div class="wk-sub"><button data-wk="focus">← 戻る</button></div>`);
     }
     function startGame(g) {
@@ -255,8 +268,9 @@
             <div class="wk-bk">${info ? `${esc(info.title)}${info.mission ? `<span>MISSION · ${esc(info.mission)}</span>` : ''}${info.next ? `<span>次の一手 · ${esc(info.next)}</span>` : ''}` : ''}</div>
             <button class="wk-main" data-wk="ret" data-s="ok"><b>仕事に戻れそう</b><small>${w.snap ? `タイマー ${mmss(w.snap.left)} から再開` : '元の画面に戻る'}</small></button>
           </div>
-          <button class="wk-opt" data-wk="drowsy"><b>まだ少し眠い</b><small>画面を離れて、少し休む</small></button>
-          <button class="wk-opt" data-wk="rest" data-s="very"><b>かなり眠い・休みたい</b><small>仮眠・休息へ</small></button>
+          ${w.state === 'switch' ? `<button class="wk-opt" data-wk="switch"><b>もう一回、切り替える</b><small>別のゲームをする</small></button>
+          <button class="wk-opt" data-wk="sleepy"><b>実は眠い</b><small>目を覚ますゲーム・休息へ</small></button>` : `<button class="wk-opt" data-wk="drowsy"><b>まだ少し眠い</b><small>画面を離れて、少し休む</small></button>
+          <button class="wk-opt" data-wk="rest" data-s="very"><b>かなり眠い・休みたい</b><small>仮眠・休息へ</small></button>`}
         </div>
         <p class="wk-note">答えなくてもいい。作業の状態とタイマーはそのまま保存してある。</p>`);
     }
@@ -279,8 +293,9 @@
       const b = e.target.closest('[data-wk]'); if (!b || !$('wake').contains(b) || !W()) return;
       const a = b.dataset.wk;
       switch (a) {
-        case 'quick': startGame(lastGame()); break;
-        case 'pick': pickView(); break;
+        case 'switch': switchView(); break;
+        case 'sleepy': sleepyView(); break;
+        case 'play': mark('mode', 'switch'); mark('game', b.dataset.g); stopGame(); ctx.play(b.dataset.g); break;
         case 'g': startGame(b.dataset.g); break;
         case 'focus': focusView(); break;
         case 'body': body('stand'); break;

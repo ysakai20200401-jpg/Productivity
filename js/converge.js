@@ -131,13 +131,19 @@
       else if (m === 'mission') { const M = pickMission(R); prog = `MISSION ${ms(R).indexOf(M) + 1}/${n}`; }
       else if (n) prog = `MISSION ${n - openMs(R).length}/${n}`;
       document.body.dataset.mood = m === 'think' ? 'think' : 'make';
-      $('doingInner').innerHTML = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><button class="reset-btn" data-act="reset" title="気分を切り替えるミニゲーム">RESET</button></div>
+      $('doingInner').innerHTML = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><button class="game-btn" data-act="wake" title="ミニゲームで切り替える（タイマーは止まる）"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M9 2h14a7 7 0 0 1 7 7v2a7 7 0 0 1-12.2 4.7L16.6 14h-1.2l-1.2 1.7A7 7 0 0 1 2 11V9a7 7 0 0 1 7-7z" fill="currentColor"/><path d="M9 6.5v5M6.5 9h5" stroke="#111" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="7.5" r="1.6" fill="#111"/><circle cx="25" cy="10.5" r="1.6" fill="#111"/></svg><span>GAME</span></button></div>
         <div class="fhead"><span class="pname">${esc(R.text)}</span><span class="prog">${prog}</span>
           <span class="ficons">${n ? '<button data-cv="missions" title="ミッション一覧" aria-label="ミッション一覧">☰</button>' : ''}<button data-cv="board" title="全体を見る" aria-label="全体を見る">◎</button></span></div>
         <div class="trow"><div class="timer" id="timer"></div></div>
         <div class="focus ${m}">${body.html}</div>`;
-      $('dockInner').innerHTML = `<div class="fdock">${body.primary || ''}<div class="aux">${body.aux != null ? body.aux : defaultAux(R, m)}<button class="wake-btn" data-act="wake">眠い！</button></div></div>`;
+      const moya = body.aux == null ? `<div class="moya"><button class="moya-btn" data-moya aria-expanded="false"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 15c-2-4 2-8 6-6 0-5 7-7 10-3 3-3 9-1 9 3 4-1 7 3 5 6-1 3-5 4-7 2-2 3-7 3-9 0-3 3-8 2-9-1-2 1-4 1-5-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 13c2-2 4 2 6 0s4 2 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>モヤモヤ</span></button><div class="moya-menu">${defaultAux(R, m)}</div></div>` : '';
+      $('dockInner').innerHTML = `<div class="fdock">${moya}${body.primary || ''}${body.aux != null ? `<div class="aux">${body.aux}</div>` : ''}</div>`;
     }
+    document.addEventListener('click', (e) => { // モヤモヤ：押すと 詰まった / メモする / 考える が開く
+      const b = e.target.closest('[data-moya]'), box = document.querySelector('.moya');
+      if (b) { const o = box.classList.toggle('open'); b.setAttribute('aria-expanded', o); return; }
+      if (box && box.classList.contains('open') && !e.target.closest('.moya-menu')) { box.classList.remove('open'); box.querySelector('[data-moya]').setAttribute('aria-expanded', false); }
+    });
     function defaultAux(R, m) {
       return `<button data-act="stuck">詰まった</button><button data-cv="memo">メモする</button>${m !== 'think' ? `<button data-cv="${isThink(R) ? 'think-open' : 'think-start'}">${isThink(R) ? '考える' : '考える仕事にする'}</button>` : ms(R).length ? '<button data-cv="think-close">ミッションへ</button>' : ''}`;
     }

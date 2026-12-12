@@ -1169,3 +1169,51 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .wk-energy { height: 10px; border-radius: 5px; background: #24242a; overflow: hidden; max-width: 420px; margin: 0 auto; }
 .wk-energy i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3ee6b5, var(--accent)); border-radius: 5px; transition: width .25s linear; }
 @media (prefers-reduced-motion: reduce) { .wk-cell, .wk-prob.smash, .wk-cell.pop { animation: none !important; transition: none !important; } }
+
+/* GAME ボタン（作業画面右上）：アーケード風 */
+.game-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px;
+  padding: 7px 15px 7px 12px; border: none; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(180deg, #ffe066, #ffb23f); color: #1a1205;
+  font-family: "Dela Gothic One", sans-serif; font-size: 14px; letter-spacing: .1em;
+  box-shadow: 0 4px 0 #b86a12, 0 8px 18px rgba(255, 178, 63, .28);
+  transform: translateY(0); transition: transform .08s, box-shadow .08s, filter .15s;
+  animation: gbtn 3.2s ease-in-out infinite;
+}
+.game-btn svg { width: 24px; height: 15px; color: #1a1205; flex: none; }
+.game-btn:hover { filter: brightness(1.07); }
+.game-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b86a12, 0 3px 8px rgba(255, 178, 63, .25); }
+@keyframes gbtn { 0%, 86%, 100% { transform: translateY(0) rotate(0); } 90% { transform: translateY(-1px) rotate(-3deg); } 94% { transform: translateY(-1px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .game-btn { animation: none; } }
+
+/* GAME：状態の選択（2択） */
+.wk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wk-opts .wk-state { text-align: center; padding: 26px 14px 22px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--bg2); color: var(--ink); transition: transform .12s, border-color .15s; }
+.wk-state i { display: block; font-style: normal; font-size: 34px; line-height: 1; margin-bottom: 12px; }
+.wk-state:hover { transform: translateY(-2px); }
+.wk-state.st-switch:hover { border-color: #ff7a59; }
+.wk-state.st-sleepy:hover { border-color: #7ea6ff; }
+.wk-opts .wk-state b { font-size: 18px; }
+.wk-restopt { opacity: .85; }
+@media (max-width: 420px) { .wk-two { grid-template-columns: 1fr; } .wk-opts .wk-state { padding: 18px 14px; } .wk-state i { font-size: 28px; margin-bottom: 8px; } }
+
+/* モヤモヤ：詰まった / メモする / 考える をまとめる */
+.moya { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 4px; }
+.moya-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 16px 6px 12px;
+  border-radius: 99px; border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent);
+  background: var(--bg2); color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .06em; cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.moya-btn svg { width: 30px; height: 18px; }
+.moya-btn:hover, .moya.open .moya-btn { color: var(--ink); border-color: var(--accent); border-style: solid; }
+.moya.open .moya-btn svg { animation: moyaw .6s ease-in-out; }
+@keyframes moyaw { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-8deg) scale(1.08); } 65% { transform: rotate(6deg); } }
+.moya-menu { display: none; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.moya.open .moya-menu { display: flex; animation: moyain .18s ease-out; }
+.moya-menu button {
+  background: var(--bg2); border: 1px solid var(--line); color: var(--ink); border-radius: 99px;
+  padding: 8px 16px; font-size: 13px; min-height: 38px; cursor: pointer;
+}
+.moya-menu button:hover { border-color: var(--accent); color: var(--accent); }
+@keyframes moyain { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
