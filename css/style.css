@@ -1197,7 +1197,7 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .wk-restopt { opacity: .85; }
 @media (max-width: 420px) { .wk-two { grid-template-columns: 1fr; } .wk-opts .wk-state { padding: 18px 14px; } .wk-state i { font-size: 28px; margin-bottom: 8px; } }
 
-/* モヤモヤ：ホバーで横に広がり（下のメインボタンと同じ幅）、詰まった / メモする / 考える が出る。タッチはタップで開く */
+/* モヤモヤ：クリック（タップ）で横に広がり（下のメインボタンと同じ幅）、詰まった / メモする / 考える が出る。ホバーでは開かない */
 .moya { display: flex; justify-content: center; margin-bottom: 4px; }
 .moya-box {
   position: relative; width: 100%; max-width: 148px; height: 46px; overflow: hidden;
@@ -1219,10 +1219,11 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
   font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; padding: 0 6px; transition: background .15s, color .15s;
 }
 .moya-menu button:first-child { border-left: none; }
+@media (hover: hover) { .moya-btn:hover { color: var(--accent); } }
 .moya-menu button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.moya-box:hover, .moya-box:focus-within, .moya.open .moya-box { max-width: 100%; border-style: solid; border-color: var(--accent); border-radius: 14px; }
-.moya-box:hover .moya-btn, .moya-box:focus-within .moya-btn, .moya.open .moya-btn { opacity: 0; pointer-events: none; }
-.moya-box:hover .moya-menu, .moya-box:focus-within .moya-menu, .moya.open .moya-menu { opacity: 1; pointer-events: auto; transition-delay: .12s; }
+.moya.open .moya-box { max-width: 100%; border-style: solid; border-color: var(--accent); border-radius: 14px; }
+.moya.open .moya-btn { opacity: 0; pointer-events: none; }
+.moya.open .moya-menu { opacity: 1; pointer-events: auto; transition-delay: .12s; }
 
 /* SWITCH */
 .wk-qins { font-size: 22px; margin: 4px 0 6px; color: var(--accent); }

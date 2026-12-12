@@ -144,6 +144,10 @@
       if (b) { const o = box.classList.toggle('open'); b.setAttribute('aria-expanded', o); return; }
       if (box && box.classList.contains('open') && !e.target.closest('.moya-menu')) { box.classList.remove('open'); box.querySelector('[data-moya]').setAttribute('aria-expanded', false); }
     });
+    document.addEventListener('keydown', (e) => { // Esc で閉じる
+      const box = document.querySelector('.moya.open');
+      if (e.key === 'Escape' && box) { box.classList.remove('open'); const b = box.querySelector('[data-moya]'); b.setAttribute('aria-expanded', false); b.focus(); }
+    });
     function defaultAux(R, m) {
       return `<button data-act="stuck">詰まった</button><button data-cv="memo">メモする</button>${m !== 'think' ? `<button data-cv="${isThink(R) ? 'think-open' : 'think-start'}">${isThink(R) ? '考える' : '考える仕事にする'}</button>` : ms(R).length ? '<button data-cv="think-close">ミッションへ</button>' : ''}`;
     }
