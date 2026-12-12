@@ -19,5 +19,16 @@ ok(same(split(0, 1000, []), []), 'タスク0件なら空');
 ok(same(split(5000, 5000, ['a']), []), '経過0なら空');
 ok(MAX === 3, '上限は3');
 
+// prune：終わった／延期されたタスクを外し、表示中タスクを決め直す
+{
+  const { prune } = window.Parallel;
+  const live = (set) => (id) => set.includes(id);
+  ok(same(prune(['a', 'b'], 'a', live(['a', 'b'])), { ids: ['a', 'b'], id: 'a' }), 'prune 全部生きていれば変えない');
+  ok(same(prune(['a', 'b', 'c'], 'b', live(['a', 'c'])), { ids: ['a', 'c'], id: 'a' }), 'prune 表示中が消えたら直前のタスクへ');
+  ok(same(prune(['a', 'b'], 'a', live(['b'])), { ids: ['b'], id: 'b' }), 'prune 先頭が消えたら次のタスクへ');
+  ok(same(prune(['a', 'b'], 'a', live([])), { ids: [], id: null }), 'prune 全部終わったら空（run を止める）');
+  ok(same(prune(['a'], 'a', live([])), { ids: [], id: null }), 'prune 最後の1つが終わっても空になる');
+}
+
 console.log(`${n - fail}/${n} ok`);
 if (fail) process.exit(1);

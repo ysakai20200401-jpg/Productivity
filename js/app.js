@@ -743,6 +743,7 @@
   }
   // サブタスク（ミッション）は親の取り組み画面で開く
   function startTask(tk, five) {
+    if (run && run.ids.includes(tk.id)) { run.id = tk.id; show('doing'); renderDoing(); return; } // 並行中のタスクは今の集中画面へ戻る
     if (tk.parent && task(tk.parent)) { const R = task(tk.parent); Object.assign(CV.focus(R), { mid: tk.id, view: null }); save(); entryId = R.id; return launch(R, five); }
     launch(tk, five);
   }
@@ -751,6 +752,7 @@
   let timerIv = 0;
   function openDoing(t, five) {
     if (!t.startedAt) t.startedAt = Date.now();
+    pauseRun(); // 動いている run を置き換える前に、ここまでの時間を記録
     run = { ids: [t.id], id: t.id, seg: Date.now(), pomo: null };
     pomoStart('work', five ? 5 * MIN : WORK, five ? 'まず5分' : '集中');
     if (five) run.pomo.then20 = true;
@@ -789,7 +791,9 @@
   }
   function showTask(id) {
     if (!run || !run.ids.includes(id) || run.id === id) return;
-    CV.leave(curTask()); run.id = id; renderDoing(); CV.enter(curTask());
+    CV.leave(curTask()); run.id = id;
+    const p = run.pomo; if (p && p.phase === 'work' && p.left == null) resumeRun(); // 別タスクのクリア画面で止まった計測を再開
+    renderDoing(); CV.enter(curTask());
   }
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
   // ---------- ポモドーロ：25分集中 → 3分リセット → 25分…（まず5分なら 5分 → 20分 → 3分 → 25分…） ----------
@@ -826,6 +830,7 @@
   }
   const RING = 2 * Math.PI * 44;
   function tickTimer() {
+    pruneRun();
     const t = curTask(), el = $('timer'); if (!t || !el || !run || !run.pomo) return;
     if (t.think) CV.tick(t);
     let p = run.pomo;
@@ -839,9 +844,14 @@
   }
 
   // 並行中に別の経路で終わったタスクは外す
+  // 終わった・やめた・今日延期したタスクは並行から外す（延期は status が open のまま日付だけ動く）
+  const liveTask = (id) => { const x = task(id); return !!x && x.status === 'open' && !(x.releasedFrom === today() && x.date > today()); };
   function pruneRun() {
-    if (!run) return;
-    runIds().filter((id) => { const x = task(id); return !x || x.status !== 'open'; }).forEach((id) => { if (run.ids.length > 1) dropParallel(id); });
+    if (!run || run.ids.every(liveTask)) return;
+    const going = !!run.seg; pauseRun();
+    const r = Parallel.prune(run.ids, run.id, liveTask);
+    if (!r.ids.length) { clearInterval(timerIv); run = null; if (curScreen === 'doing') show('today'); return; }
+    run.ids = r.ids; run.id = r.id; if (going) resumeRun(); save();
   }
   function tabsHtml() {
     const ids = runIds(); if (ids.length < 2) return '';
@@ -881,10 +891,10 @@
     closeSheet();
     show('today');
     setTimeout(() => {
+      if (rest) setTimeout(() => { if (run && curScreen === 'today') { show('doing'); renderDoing(); } }, 380 + 1400); // 壊した後、残りのタスクへ戻る
       const li = list.querySelector(`.card[data-id="${id}"]`); if (!li) return;
       li.scrollIntoView({ block: 'center', behavior: 'smooth' });
       setTimeout(() => destroyTask(task(id), li, {}), 380);
-      if (rest) setTimeout(() => { if (run && curScreen === 'today') { show('doing'); renderDoing(); } }, 380 + 1400); // 壊した後、残りのタスクへ戻る
     }, 250);
   }
 
@@ -1256,7 +1266,7 @@
     let snap = null;
     if (fromDoing && run.pomo) {
       const p = run.pomo, wasRunning = p.left == null, left = Math.max(0, pomoLeft(p));
-      snap = { phase: p.phase, left, total: p.total, label: p.label, then20: !!p.then20, wasRunning };
+      snap = { phase: p.phase, left, total: p.total, label: p.label, then20: !!p.then20, wasRunning, ids: run.ids.slice() };
       p.left = left; // 止める
     }
     if (fromDoing) pauseRun(); // 作業時間に WAKE UP の時間を足さない
@@ -1274,11 +1284,13 @@
     const w = S.wake; if (!w) return; // 復帰は一度だけ
     S.wake = null; wakeLog(w, 'return'); save();
     if (w.from === 'list') { show('today'); return; }
-    const t = task(w.taskId);
-    if (!t || t.status !== 'open') { run = null; clearInterval(timerIv); show('today'); toast('元のタスクはもう終わっている'); return; }
-    if (w.from === 'entry') { openEntry(t.id); return; }
-    if (!run || !run.ids.includes(t.id)) run = { ids: [t.id], id: t.id, seg: null, pomo: null };
-    run.id = t.id;
+    if (w.from === 'entry') { const t = task(w.taskId); if (t && t.status === 'open') { openEntry(t.id); return; } show('today'); toast('元のタスクはもう終わっている'); return; }
+    // 並行中のタスクは、再読み込みで run が消えても snap から戻す。終わったタスクは外して残りで続ける
+    const was = run && run.ids.includes(w.taskId) ? run.ids : (w.snap && w.snap.ids) || [w.taskId];
+    const r = Parallel.prune(was, w.taskId, liveTask);
+    if (!r.ids.length) { run = null; clearInterval(timerIv); show('today'); toast('元のタスクはもう終わっている'); return; }
+    if (!run || !run.ids.includes(w.taskId)) run = { ids: r.ids, id: r.id, seg: null, pomo: null };
+    run.ids = r.ids; run.id = r.id;
     if (w.snap) {
       const s = w.snap;
       run.pomo = { phase: s.phase, total: s.total, label: s.label, then20: s.then20, left: s.left, end: Date.now() + s.left };
