@@ -131,9 +131,10 @@
       else if (m === 'mission') { const M = pickMission(R); prog = `MISSION ${ms(R).indexOf(M) + 1}/${n}`; }
       else if (n) prog = `MISSION ${n - openMs(R).length}/${n}`;
       document.body.dataset.mood = m === 'think' ? 'think' : 'make';
-      $('doingInner').innerHTML = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><div class="timer" id="timer"></div><button class="reset-btn" data-act="reset" title="気分を切り替えるミニゲーム">RESET</button></div>
+      $('doingInner').innerHTML = `<div class="bar"><button class="back" data-act="doing-back">← 一覧へ</button><button class="reset-btn" data-act="reset" title="気分を切り替えるミニゲーム">RESET</button></div>
         <div class="fhead"><span class="pname">${esc(R.text)}</span><span class="prog">${prog}</span>
           <span class="ficons">${n ? '<button data-cv="missions" title="ミッション一覧" aria-label="ミッション一覧">☰</button>' : ''}<button data-cv="board" title="全体を見る" aria-label="全体を見る">◎</button></span></div>
+        <div class="trow"><div class="timer" id="timer"></div></div>
         <div class="focus ${m}">${body.html}</div>`;
       $('dockInner').innerHTML = `<div class="fdock">${body.primary || ''}<div class="aux">${body.aux != null ? body.aux : defaultAux(R, m)}</div></div>`;
     }

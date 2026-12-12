@@ -1084,3 +1084,11 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .timer.pomo .tm small { margin: 0; font-family: "Zen Kaku Gothic New", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--pc); }
 .timer.pomo.ph-break { --pc: #7ea6ff; }
 .timer.pomo.held { --pc: #8d8b93; }
+/* タイマーはミッション名の上の1行に、大きく */
+.trow { display: flex; justify-content: center; margin: 6px 0 18px; }
+.trow .timer.pomo { width: 176px; height: 176px; }
+.trow .timer.pomo circle { stroke-width: 5; }
+.trow .timer.pomo .tm { gap: 6px; }
+.trow .timer.pomo .tm b { font-size: 34px; letter-spacing: -.01em; }
+.trow .timer.pomo .tm small { font-size: 12px; }
+@media (max-width: 420px) { .trow .timer.pomo { width: 150px; height: 150px; } .trow .timer.pomo .tm b { font-size: 29px; } }
