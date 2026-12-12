@@ -1306,3 +1306,52 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .pl-mic.on { background: #ff4d5e; border-color: #ff4d5e; color: #fff; animation: plMic 1.4s ease-in-out infinite; }
 @keyframes plMic { 0%, 100% { box-shadow: 0 0 0 0 #ff4d5e66; } 50% { box-shadow: 0 0 0 8px #ff4d5e00; } }
 .pl-live { min-height: 1.4em; font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+/* ===== WAKE UP ARCADE ===== */
+.ar-rd { font-size: 11px; letter-spacing: .14em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ar-ins { font-size: 17px; margin: 4px 0 12px; min-height: 1.4em; }
+.ar-stage { position: relative; border-radius: 14px; overflow: hidden; background: #0e0f14; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.ar-stage canvas { display: block; }
+.ar-stage.shake { animation: arShake .28s ease-out; }
+@keyframes arShake { 0%, 100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
+.ar-res { position: absolute; left: 0; right: 0; top: 12px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .12s, transform .12s; }
+.ar-res.show { opacity: 1; transform: none; }
+.ar-res b { display: block; font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: clamp(26px, 7vw, 40px); letter-spacing: .02em; text-shadow: 0 3px 0 rgba(0,0,0,.45); }
+.ar-res b.t3 { color: #c6ff3d; } .ar-res b.t2 { color: #3ee6b5; } .ar-res b.t1 { color: #7ea6ff; } .ar-res b.t0 { color: #e8e6ef; }
+.ar-res span { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; background: rgba(0,0,0,.55); padding: 3px 10px; border-radius: 99px; }
+.ar-res em { display: block; font-style: normal; font-size: 13px; color: #fff6d0; margin-top: 6px; text-shadow: 0 1px 2px #000; }
+.ar-btn { display: block; width: 100%; max-width: 420px; margin: 14px auto 0; height: 64px; border: none; border-radius: 16px; cursor: pointer;
+  background: linear-gradient(180deg, #ffe066, #ffb23f); color: #1a1205; font-family: "Dela Gothic One", sans-serif; font-size: 22px; letter-spacing: .08em;
+  box-shadow: 0 5px 0 #b86a12; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.ar-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #b86a12; }
+.ar-btn:disabled { filter: grayscale(.6) brightness(.7); cursor: default; }
+@media (prefers-reduced-motion: reduce) { .ar-stage.shake { animation: none; } }
+/* GAME CENTER */
+.wk-opt.wk-arc { border-color: color-mix(in srgb, #ffb23f 55%, var(--line)); }
+.wk-opts button:disabled { opacity: .45; cursor: default; }
+.wk-cfg { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 6px; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; text-align: left; }
+.wk-cfg > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: none; border: none; color: var(--muted); font-size: 12px; padding: 6px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #111; font-weight: 700; }
+.wk-prob.long { font-size: clamp(28px, 7vw, 44px); }
+/* FULL RUSH / WORLD IGNITION：ステージごとに世界の光が変わる */
+.rush-bar { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 16px; font-size: 10.5px; letter-spacing: .14em; font-weight: 700; color: #5c5a62; }
+.rush-bar i { width: 18px; height: 2px; background: #3a3940; }
+.rush-bar .done { color: #8e8c94; } .rush-bar .cur { color: var(--accent); }
+.rush-steps { display: grid; gap: 8px; margin: 6px 0 4px; text-align: left; }
+.rush-steps div { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.rush-steps b { display: inline-block; width: 72px; color: var(--accent); font-size: 12px; letter-spacing: .14em; }
+.rush-next { padding: 60px 0; display: flex; flex-direction: column; gap: 10px; animation: wkFlip .4s var(--ease-out); }
+.rush-next small { letter-spacing: .2em; color: var(--muted); font-weight: 700; }
+.rush-next b { font-size: clamp(34px, 9vw, 54px); color: var(--accent); }
+.rush-count { font-size: 64px; color: var(--accent); margin: 18px 0 6px; }
+/* 下地の色は残したまま、上に光を重ねる（下の画面が透けないように） */
+#wake { isolation: isolate; }
+#wake::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease, background 1.2s ease; }
+#wake[data-stage]::before { opacity: 1; }
+#wake[data-stage="boot"]::before { background: radial-gradient(120% 80% at 50% 110%, #3a2108 0%, transparent 60%); }
+#wake[data-stage="react"]::before { background: radial-gradient(120% 80% at 50% 110%, #5a3a08 0%, transparent 65%); }
+#wake[data-stage="ignite"]::before { background: radial-gradient(120% 90% at 50% 105%, #8a4a06 0%, #2a1a06 45%, transparent 75%); }
+#wake[data-stage="return"]::before { background: radial-gradient(120% 90% at 50% 0%, #1d3a3a 0%, transparent 65%); }

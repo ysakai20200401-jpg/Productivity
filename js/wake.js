@@ -11,12 +11,17 @@
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     const root = () => $('wakeInner');
     const W = () => ctx.S().wake;
-    const GN = { reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH' };
+    const GN = { reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mix: 'QUICK MIX', homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING' };
+    const AR = () => window.Arcade;
+    const AS = () => (ctx.S().arcade ||= { diff: 'easy', chickenMode: 'brake', twoTap: false, guide: false, brainHard: false });
+    let course = null; // FULL RUSH の進行 { steps, i, judge }
     let game = null; // 実行中のゲーム { stop() }
 
     function stopGame() { if (game) { game.stop(); game = null; } }
     function mood(m) { document.body.dataset.mood = m; }
-    function paint(html, cls) { const r = root(); r.className = 'inner wk ' + (cls || ''); r.innerHTML = html; $('wake').scrollTop = 0; }
+    function paint(html, cls) { const r = root(); r.className = 'inner wk ' + (cls || ''); r.innerHTML = (course ? courseBar() : '') + html; $('wake').scrollTop = 0; }
+    // ゲームが終わったら：FULL RUSH 中なら次のステージへ、そうでなければ SESSION END
+    function gameDone(res) { game = null; if (course && res) return courseNext(res); endView(res); }
     function timerNote() {
       const w = W(); if (!w || !w.snap) return '';
       return `<div class="wk-tnote">${w.snap.phase === 'break' ? 'リセットタイム' : 'ポモドーロ'}は <b>${mmss(w.snap.left)}</b> で止めてある。仕事に戻ると、ここから再開。</div>`;
@@ -47,6 +52,8 @@
           <button class="wk-opt" data-wk="g" data-g="switch"><b>🔀 SWITCH</b><small>形・色・向きを瞬間で見分ける・25秒</small></button>
           <button class="wk-opt" data-wk="g" data-g="brain"><b>🧮 BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
           <button class="wk-opt" data-wk="g" data-g="rhythm"><b>🥁 RHYTHM RUSH</b><small>曲に合わせて4レーンをタップ・約40秒</small></button>
+          <button class="wk-opt" data-wk="g" data-g="trace"><b>〰️ TRACE</b><small>光の道をゆっくりなぞる・約40秒</small></button>
+          <button class="wk-opt wk-arc" data-wk="arcade"><b>🕹 ARCADE（6種）</b><small>HOME RUN・CHICKEN DASH・POWER SMASH ほか</small></button>
         </div>
         <div class="wk-sub"><button data-wk="focus">← 戻る</button></div>`);
     }
@@ -63,7 +70,9 @@
           <button class="wk-opt ${lg === 'switch' ? 'cur' : ''}" data-wk="g" data-g="switch"><b>🔀 SWITCH</b><small>形・色・向きを瞬間で見分ける・25秒</small></button>
           <button class="wk-opt ${lg === 'brain' ? 'cur' : ''}" data-wk="g" data-g="brain"><b>🧮 BRAIN IGNITION</b><small>暗算して、数字を壊す・45秒</small></button>
           <button class="wk-opt ${lg === 'rhythm' ? 'cur' : ''}" data-wk="g" data-g="rhythm"><b>🥁 RHYTHM RUSH</b><small>曲に合わせて4レーンをタップ・約40秒</small></button>
+          <button class="wk-opt wk-arc" data-wk="arcade"><b>🕹 ARCADE（6種）</b><small>HOME RUN・CHICKEN DASH・POWER SMASH ほか</small></button>
           <button class="wk-opt" data-wk="body"><b>🚶 BODY BOOST</b><small>立って軽く歩く・約3分</small></button>
+          <button class="wk-opt" data-wk="rush"><b>🏁 FULL RUSH</b><small>BODY BOOST → REACTION → BRAIN → RETURN・約4分</small></button>
           <button class="wk-opt wk-restopt" data-wk="rest"><b>😴 かなり眠い。休みたい</b><small>仮眠・休息へ</small></button>
         </div>
         <p class="wk-note">寝落ちしそう・睡眠不足のときは、ゲームより休息を優先して。</p>
@@ -71,9 +80,85 @@
         <div class="wk-sub"><button data-wk="focus">← 戻る</button></div>`);
     }
     function startGame(g) {
-      ctx.S().wakeGame = g; mark('mode', 'quick'); mark('game', g);
+      ctx.S().wakeGame = g; if (!course) mark('mode', 'quick'); mark('game', g);
       stopGame(); mood('wake');
-      game = ({ brain, switch: sw, rhythm, reaction })[g]();
+      const A = AR();
+      if (A && (A.GAMES[g] || g === 'mix')) { // WAKE UP ARCADE
+        const cf = AS(), learned = ctx.S().arcadeLearned || [];
+        const ids = g === 'mix' ? shuffle(learned.slice()).slice(0, Math.min(5, Math.max(3, learned.length))) : [g];
+        paint('', 'playing');
+        game = A.run({ root: root(), ids, mix: g === 'mix', cfg: cf, capMs: course ? 30000 : 45000, FX, onDone: (r) => {
+          if (g !== 'mix' && r.reason !== 'quit' && !/^遊んだ/.test(r.note)) { const L = (ctx.S().arcadeLearned ||= []); if (!L.includes(g)) { L.push(g); ctx.save(); } }
+          gameDone({ game: r.game, note: `${GN[r.game] || ''} ${r.note}`.trim() });
+        } });
+        return;
+      }
+      if (g === 'trace' && A) { paint('', 'playing'); game = A.trace({ root: root(), FX, onDone: (r) => gameDone(r) }); return; }
+      game = ({ brain: () => brain(), switch: sw, rhythm, reaction })[g]();
+    }
+
+    // ---------- GAME CENTER：WAKE UP ARCADE ----------
+    function arcadeView() {
+      const A = AR(); if (!A) return;
+      const cf = AS(), learned = ctx.S().arcadeLearned || [], lg = ctx.S().wakeGame;
+      const T = { homerun: '8球・約30秒', chicken: '5回・約20秒', power: '5回・約20秒', bullseye: '5回・約20秒', shot: '5回・約30秒', landing: '5回・約25秒' };
+      const IC = { homerun: '⚾', chicken: '🏎', power: '🔨', bullseye: '🎯', shot: '⛳', landing: '🦘' };
+      const seg = (k, v, label) => `<button class="${cf[k] === v ? 'on' : ''}" data-wk="acfg" data-k="${k}" data-v="${v}">${label}</button>`;
+      paint(`<div class="wk-k">GAME CENTER · ARCADE</div><h2 class="wk-q display">ONE MORE ROUND.</h2>
+        <div class="wk-opts">${A.ids.map((id) => { const G = A.GAMES[id]; return `<button class="wk-opt ${lg === id ? 'cur' : ''}" data-wk="g" data-g="${id}"><b>${IC[id]} ${G.name}</b><small>${G.ins} ${G.line}・${T[id]}・${id === 'landing' && cf.twoTap ? '2タップ' : id === 'chicken' && cf.chickenMode === 'charge' ? '長押し' : G.input}</small></button>`; }).join('')}
+          <button class="wk-opt" data-wk="g" data-g="mix" ${learned.length >= 3 ? '' : 'disabled'}><b>🎲 QUICK MIX</b><small>${learned.length >= 3 ? `遊んだことのある ${learned.length}種から、1ラウンドずつ切り替え・最大45秒` : `3種類以上遊ぶと使える（いま ${learned.length}種）`}</small></button>
+        </div>
+        <div class="wk-cfg">
+          <div><span>難易度</span><span class="seg">${seg('diff', 'easy', 'EASY')}${seg('diff', 'normal', 'NORMAL')}</span></div>
+          <div><span>CHICKEN DASH</span><span class="seg">${seg('chickenMode', 'brake', 'BRAKE')}${seg('chickenMode', 'charge', 'CHARGE')}</span></div>
+          <div><span>PERFECT LANDING の操作</span><span class="seg">${seg('twoTap', false, '長押し')}${seg('twoTap', true, '2タップ')}</span></div>
+          <div><span>ガイド（停止予測・軌道など）</span><span class="seg">${seg('guide', false, '最初だけ')}${seg('guide', true, 'いつも')}</span></div>
+          <div><span>BRAIN IGNITION</span><span class="seg">${seg('brainHard', false, 'NORMALまで')}${seg('brainHard', true, 'HARDも')}</span></div>
+        </div>
+        <p class="wk-note">失敗してもペナルティはない。もう一度遊ぶときは、ここから選ぶ。</p>
+        <div class="wk-sub"><button data-wk="${W() && W().state === 'switch' ? 'switch' : 'sleepy'}">← 戻る</button></div>`);
+    }
+
+    // ---------- FULL RUSH（WAKE UP RUSH）＋ WORLD IGNITION ----------
+    const STG = [['boot', 'BOOT'], ['react', 'REACT'], ['ignite', 'IGNITE'], ['return', 'RETURN']];
+    function courseBar() { const i = course.i; return `<div class="rush-bar">${STG.map(([k, n], j) => `<span class="${j < i ? 'done' : j === i ? 'cur' : ''}">${n}</span>`).join('<i></i>')}</div>`; }
+    function setStage(k) { const el = $('wake'); if (k) el.dataset.stage = k; else delete el.dataset.stage; }
+    function rushIntro() {
+      const j = AS().rushJudge || 'brain';
+      paint(`<div class="wk-k">FULL RUSH · WAKE UP RUSH</div><h2 class="wk-q display">4分で、身体から起こす。</h2>
+        <div class="rush-steps"><div><b>BOOT</b>BODY BOOST · 立って軽く歩く 3分</div><div><b>REACT</b>REACTION · 座って 30秒</div><div><b>IGNITE</b>${j === 'switch' ? 'SWITCH · 25秒' : 'BRAIN IGNITION · 30秒'}</div><div><b>RETURN</b>仕事に戻る準備 · 約10秒</div></div>
+        <div class="wk-cfg"><div><span>判断パート</span><span class="seg"><button class="${j === 'brain' ? 'on' : ''}" data-wk="rjudge" data-v="brain">BRAIN IGNITION</button><button class="${j === 'switch' ? 'on' : ''}" data-wk="rjudge" data-v="switch">SWITCH</button></span></div></div>
+        <div class="wk-btns"><button class="btn" data-wk="rgo">はじめる</button><button class="btn quiet" data-wk="rgo" data-skip="1">身体活動はスキップして始める</button></div>
+        <p class="wk-note">立ち上がる準備・着席・確認の時間は別にかかる。めまいや痛みがあれば、すぐやめて休んで。</p>
+        <div class="wk-sub"><button data-wk="sleepy">← 戻る</button></div>`);
+    }
+    function rushStart(skipBody) {
+      mark('mode', 'rush'); mark('game', 'rush');
+      course = { i: skipBody ? 0 : -1, judge: AS().rushJudge || 'brain', results: [] };
+      if (skipBody) course.results.push({ game: 'body', note: 'スキップ' });
+      courseNext();
+    }
+    function courseNext(res) {
+      if (res) course.results.push(res);
+      course.i++;
+      const i = course.i, k = STG[i] && STG[i][0];
+      if (!k) return;
+      setStage(k); snd('chime', i * 2 + 1); FX.haptic([10, 40, 10]);
+      if (k === 'return') return returnView();
+      const label = { boot: ['BOOT', 'BODY BOOST', '安全な場所で、ゆっくり立ち上がろう'], react: ['REACT', 'REACTION', '座って、画面に戻ろう'], ignite: ['IGNITE', course.judge === 'switch' ? 'SWITCH' : 'BRAIN IGNITION', '頭に火を入れる'] }[k];
+      paint(`<div class="rush-next"><small>STAGE ${i + 1} · ${label[0]}</small><b class="display">${label[1]}</b><span>${label[2]}</span></div>`);
+      const go = () => { if (!course || course.i !== i) return; if (k === 'boot') body('stand'); else if (k === 'react') startGame('reaction'); else if (course.judge === 'switch') startGame('switch'); else { ctx.S().wakeGame = 'brain'; stopGame(); game = brain(30000); } };
+      setTimeout(go, 1700);
+    }
+    function returnView() {
+      const w = W(), info = w && ctx.info(w.taskId); let left = 10;
+      paint(`<div class="wk-k">RETURN</div><h2 class="wk-q display">戻る準備。</h2>
+        <p class="wk-lead">深く息を吸って、吐く。次にやることを1つだけ見る。</p>
+        ${info ? `<div class="wk-back"><div class="wk-bk">${esc(info.title)}${info.mission ? `<span>MISSION · ${esc(info.mission)}</span>` : ''}${info.next ? `<span>次の一手 · ${esc(info.next)}</span>` : ''}</div></div>` : ''}
+        <div class="rush-count display" id="rushCnt">10</div>
+        <div class="wk-btns"><button class="btn" data-wk="ret" data-s="ok">今すぐ仕事に戻る</button></div>`);
+      const iv = setInterval(() => { left--; const el = $('rushCnt'); if (!el || !course) { clearInterval(iv); return; } el.textContent = left; if (left <= 0) { clearInterval(iv); const n = course.results.filter((r) => r.note !== 'スキップ').length; endView({ game: 'rush', note: `FULL RUSH 完走 · ${n}ステージ` }); } }, 1000);
+      game = { stop() { clearInterval(iv); } };
     }
 
     // ---------- W01 REACTION ----------
@@ -116,7 +201,7 @@
       }, 200);
       later(spawn, 700);
       function stop() { done = true; clearInterval(iv); tm.forEach(clearTimeout); removeEventListener('keydown', onKey); }
-      function finish() { if (done) return; stop(); game = null; snd('chime', 2); endView({ game: 'reaction', note: `${hits}回 押した` }); }
+      function finish() { if (done) return; stop(); game = null; snd('chime', 2); gameDone({ game: 'reaction', note: `${hits}回 押した` }); }
       return { stop };
     }
 
@@ -128,6 +213,16 @@
         type = pickT(['add', 'sub']);
         if (type === 'add') { const a = ri(1, 9), b = ri(1, 9); prompt = `${a} + ${b}`; ans = a + b; }
         else { const a = ri(2, 9), b = ri(1, a); prompt = `${a} − ${b}`; ans = a - b; }
+      } else if (level === 'hard') { // HARD：二桁×一桁・穴埋め・式の比較（任意設定）
+        type = pickT(['mulx', 'fill', 'cmp']);
+        if (type === 'mulx') { const a = ri(12, 49), b = ri(2, 9); prompt = `${a} × ${b}`; ans = a * b; }
+        else if (type === 'fill') { const a = ri(6, 39), b = ri(4, 29); prompt = `? + ${b} = ${a + b}`; ans = a; if (ans !== a + b - b) return makeQ(level); }
+        else { let a, b, c, d; do { a = ri(3, 9); b = ri(3, 9); c = ri(3, 9); d = ri(3, 9); } while (a * b === c * d); prompt = `${a}×${b} と ${c}×${d}`; ans = Math.max(a * b, c * d);
+          const opts = shuffle([a * b, c * d, ...[ans + 2, Math.min(a * b, c * d) - 1].filter((x) => x > 0 && x !== a * b && x !== c * d)].slice(0, 4));
+          while (opts.length < 4) { const x = ans + ri(3, 9); if (!opts.includes(x)) opts.push(x); }
+          return { type, level, prompt, ans, options: shuffle(opts) }; }
+        const opts = new Set([ans]); let guard = 0; while (opts.size < 4 && guard++ < 100) { const x = ans + ri(-12, 12); if (x >= 0 && x !== ans) opts.add(x); }
+        return { type, level, prompt, ans, options: shuffle([...opts]) };
       } else {
         type = pickT(['add', 'sub', 'mul', 'div']);
         if (type === 'add') { const a = ri(11, 49), b = ri(5, 39); prompt = `${a} + ${b}`; ans = a + b; }
@@ -161,7 +256,7 @@
         q = cfg.gen(st); st.qi++; locked = false;
         $('wkQn').textContent = `${st.qi} / ${cfg.maxQ}`;
         if (cfg.ins) { const n = $('wkIns'); n.textContent = q.ins; n.classList.remove('flip'); void n.offsetWidth; n.classList.add('flip'); }
-        const p = $('wkProb'); p.className = `wk-prob display ${cfg.cls || ''}`; p.innerHTML = q.prompt;
+        const p = $('wkProb'); p.className = `wk-prob display ${cfg.cls || ''}${q.long ? ' long' : ''}`; p.innerHTML = q.prompt;
         btns.forEach((b, i) => { b.className = 'wk-a'; b.querySelector('b').innerHTML = q.opts[i]; b.disabled = false; });
       }
       function answer(i) {
@@ -189,20 +284,21 @@
       const iv = setInterval(() => { const left = cfg.dur - (Date.now() - t0); const el = $('wkT'); if (el) el.textContent = mmss(left); if (left <= 0 && !locked) finish(); }, 200);
       next();
       function stop() { done = true; clearInterval(iv); tm.forEach(clearTimeout); removeEventListener('keydown', onKey); root().removeEventListener('click', onClick); }
-      function finish() { if (done) return; stop(); game = null; snd('chime', 2); endView({ game: cfg.id, note: `${st.qi}問 · ${st.correct}問 正解${st.skipped ? ` · ${st.skipped}問 スキップ` : ''}` }); }
+      function finish() { if (done) return; stop(); game = null; snd('chime', 2); gameDone({ game: cfg.id, note: `${st.qi}問 · ${st.correct}問 正解${st.skipped ? ` · ${st.skipped}問 スキップ` : ''}` }); }
       return { stop };
     }
 
     // ---------- W05 BRAIN IGNITION ----------
-    function brain() {
-      let level = 'easy';
-      return quiz({ id: 'brain', name: 'BRAIN IGNITION', dur: 45000, maxQ: 12,
+    function brain(dur) {
+      let level = 'easy'; const hard = !!AS().brainHard;
+      return quiz({ id: 'brain', name: 'BRAIN IGNITION', dur: dur || 45000, maxQ: dur ? 10 : 12,
         gen(st) {
           if (st.qi >= 3 && level === 'easy' && st.streak >= 2) level = 'normal';
+          else if (hard && level === 'normal' && st.streak >= 3) level = 'hard';
           const m = makeQ(level);
-          return { prompt: esc(m.prompt), opts: m.options.map(String), ans: m.options.indexOf(m.ans), reveal: m.ans + '!' };
+          return { prompt: esc(m.prompt), opts: m.options.map(String), ans: m.options.indexOf(m.ans), reveal: m.ans + '!', long: m.prompt.length > 9 };
         },
-        update(st, ok) { if (!ok && st.miss >= 2 && level !== 'easy') { level = 'easy'; st.miss = 0; } },
+        update(st, ok) { if (!ok && st.miss >= 2 && level !== 'easy') { level = level === 'hard' ? 'normal' : 'easy'; st.miss = 0; } },
       });
     }
 
@@ -368,7 +464,7 @@
         done = true; cancelAnimationFrame(raf); rr.removeEventListener('pointerdown', onDown); removeEventListener('keydown', onKey);
         if (out) { try { out.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); const o = out; setTimeout(() => o.disconnect(), 400); } catch (e) {} out = null; }
       }
-      function finish() { if (done) return; stop(); game = null; endView({ game: 'rhythm', note: hits ? `${hits}回 リズムに乗った` : '1曲 聴ききった' }); }
+      function finish() { if (done) return; stop(); game = null; gameDone({ game: 'rhythm', note: hits ? `${hits}回 リズムに乗った` : '1曲 聴ききった' }); }
       return { stop };
     }
 
@@ -392,7 +488,7 @@
       ],
     };
     function body(variant = 'stand') {
-      stopGame(); mark('mode', 'body'); mood('wake');
+      stopGame(); if (!course) mark('mode', 'body'); mood('wake');
       const steps = BODY[variant], total = steps.reduce((n, s) => n + s.d, 0) * 1000, t0 = Date.now();
       let si = -1, done = false;
       paint(`<div class="wk-ghud"><span class="wk-gn">BODY BOOST</span><span class="wk-gt"></span><button class="wk-x" data-wk="quit">終える</button></div>
@@ -402,7 +498,7 @@
         <div class="wk-big display" id="wkBig"></div>
         <div class="wk-energy"><i id="wkBar"></i></div>
         <p class="wk-note">画面は見なくて大丈夫。区切りで音が鳴る。<br>めまい・痛み・息苦しさがあれば、すぐやめて休んで。</p>
-        <div class="wk-sub">${variant === 'stand' ? '<button data-wk="seat">座ったままにする</button>' : '<button data-wk="body">立って歩くにする</button>'}<button data-wk="rest">休息にする</button></div>`, 'playing');
+        <div class="wk-sub">${variant === 'stand' ? '<button data-wk="seat">座ったままにする</button>' : '<button data-wk="body">立って歩くにする</button>'}${course ? '<button data-wk="cskip">身体はスキップ</button>' : ''}<button data-wk="rest">休息にする</button></div>`, 'playing');
       const iv = setInterval(tick, 250); tick();
       function tick() {
         if (done) return;
@@ -418,13 +514,13 @@
         $('wkBar').style.width = Math.min(100, (el / total) * 100) + '%';
       }
       function stop() { done = true; clearInterval(iv); }
-      function finish() { if (done) return; stop(); game = null; snd('chime', 4); endView({ game: 'body', note: variant === 'seat' ? '座ったまま、身体を動かした' : '立って、身体を動かした' }); }
-      game = { stop };
+      function finish() { if (done) return; stop(); game = null; snd('chime', 4); gameDone({ game: 'body', note: variant === 'seat' ? '座ったまま、身体を動かした' : '立って、身体を動かした' }); }
+      game = { stop, kind: 'body' };
     }
 
     // ---------- REST / NAP ----------
     function restView() {
-      stopGame(); mark('mode', W() && W().mode ? W().mode : 'rest'); mood('rest');
+      course = null; setStage(null); stopGame(); mark('mode', W() && W().mode ? W().mode : 'rest'); mood('rest');
       paint(`<div class="wk-k">REST / NAP</div><h2 class="wk-q display">休もう。</h2>
         <p class="wk-lead">休むのも、ちゃんとした選択。</p>
         <div class="wk-cards">
@@ -443,7 +539,7 @@
 
     // ---------- SESSION END：今の状態はどう？ ----------
     function endView(res) {
-      stopGame(); mood('wake');
+      course = null; setStage(null); stopGame(); mood('wake');
       const w = W(); if (!w) return ctx.leave();
       if (res) { w.result = res; w.endReason = w.endReason || 'completed'; ctx.save(); }
       const info = ctx.info(w.taskId);
@@ -459,7 +555,8 @@
           <button class="wk-opt" data-wk="sleepy"><b>実は眠い</b><small>目を覚ますゲーム・休息へ</small></button>` : `<button class="wk-opt" data-wk="drowsy"><b>まだ少し眠い</b><small>画面を離れて、少し休む</small></button>
           <button class="wk-opt" data-wk="rest" data-s="very"><b>かなり眠い・休みたい</b><small>仮眠・休息へ</small></button>`}
         </div>
-        <p class="wk-note">答えなくてもいい。作業の状態とタイマーはそのまま保存してある。</p>`);
+        <p class="wk-note">答えなくてもいい。作業の状態とタイマーはそのまま保存してある。</p>
+        <div class="wk-sub"><button data-wk="${AR() && AR().GAMES[w.game] || w.game === 'mix' ? 'arcade' : w.state === 'switch' ? 'switch' : 'sleepy'}">ゲーム一覧に戻る</button></div>`);
     }
     function drowsyView() {
       mark('after', 'drowsy'); mood('rest');
@@ -481,6 +578,12 @@
       const a = b.dataset.wk;
       switch (a) {
         case 'switch': switchView(); break;
+        case 'arcade': arcadeView(); break;
+        case 'acfg': { const v = b.dataset.v; AS()[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; ctx.save(); arcadeView(); break; }
+        case 'rush': rushIntro(); break;
+        case 'rjudge': AS().rushJudge = b.dataset.v; ctx.save(); rushIntro(); break;
+        case 'rgo': rushStart(!!b.dataset.skip); break;
+        case 'cskip': if (course) { stopGame(); courseNext({ game: 'body', note: 'スキップ' }); } break;
         case 'sleepy': sleepyView(); break;
         case 'play': mark('mode', 'switch'); mark('game', b.dataset.g); stopGame(); ctx.play(b.dataset.g); break;
         case 'g': startGame(b.dataset.g); break;
@@ -491,11 +594,12 @@
         case 'quit': stopGame(); mark('endReason', 'skipped'); endView(); break;
         case 'end': endView(); break;
         case 'drowsy': drowsyView(); break;
-        case 'ret': if (b.dataset.s) mark('after', b.dataset.s); stopGame(); ctx.ret(); break;
-        case 'leave': stopGame(); ctx.leave(); break;
+        case 'ret': if (b.dataset.s) mark('after', b.dataset.s); course = null; setStage(null); stopGame(); ctx.ret(); break;
+        case 'leave': course = null; setStage(null); stopGame(); ctx.leave(); break;
       }
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && game && W() && W().mode === 'quick') { stopGame(); mark('endReason', 'cancelled'); endView(); } });
+    // 画面が隠れたら：短いゲームは音と入力を止めてセッション終了（BODY BOOST は画面を見なくていいので続ける）
+    document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.kind !== 'body' && W() && (W().mode === 'quick' || W().mode === 'rush')) { stopGame(); mark('endReason', 'cancelled'); endView(); } });
 
     return { open, resume, stop: stopGame };
   };
