@@ -968,3 +968,11 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .inbox .from-stock:hover { border-color: var(--accent); }
 .inbox .from-stock b { color: var(--muted); margin-left: 2px; }
 .inbox .carry { padding-top: 10px; }
+
+/* タブの件数はラベル横の小さな丸バッジ */
+.tabs button:not(.stock-btn) { gap: 6px; }
+.tabs button:not(.stock-btn) b { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); font-family: inherit; font-weight: 700; font-size: 11.5px; line-height: 1; opacity: 1; color: var(--muted); }
+.tabs button.on:not(.stock-btn) b { background: var(--accent); border-color: var(--accent); color: #111; }
+/* ストックはリストのアイコン。件数は右上のバッジ */
+.tabs .stock-btn { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; border-radius: 8px; margin-bottom: 6px; }
+.tabs .stock-btn b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--ink); color: #111; font-family: inherit; font-weight: 700; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
