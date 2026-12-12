@@ -949,3 +949,10 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .inbox:focus-within .rainbow { filter: none; }
 .inbox::before { inset: -3px; filter: blur(14px); opacity: .6; }
 .inbox:focus-within::before { opacity: .9; }
+/* 塗りなし：グローは箱の外側だけ（内側はマスクで抜く） */
+.inbox::after { display: none; }
+.inbox::before {
+  inset: -24px; padding: 24px; border-radius: 33px; background-clip: content-box;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
