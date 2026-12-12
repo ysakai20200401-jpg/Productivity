@@ -1216,16 +1216,16 @@
 
   // ================= PLAN（AIとまとめて作る） =================
   function createPlanned(items) {
-    let n = 0, later = 0;
+    let n = 0, later = 0; const made = [];
     if (items.some((x) => !x.day)) { const d = day(), rt = roundTasks(); if (rt.length && rt.every((t) => t.status !== 'open')) d.round++; if (d.closed) d.closed = false; }
     items.forEach((it) => {
       const t = newTask(it.text.slice(0, 80));
       if (it.day) { t.date = addDays(today(), it.day); t.round = 1; later++; } else fresh.add(t.id);
-      S.tasks.push(t); n++;
-      (it.missions || []).forEach((m, i) => { const k = newTask(m.slice(0, 80)); k.parent = t.id; k.date = t.date; k.round = t.round; k.ord = Date.now() + i; S.tasks.push(k); });
+      S.tasks.push(t); n++; made.push(t.id);
+      (it.missions || []).forEach((m, i) => { const k = newTask(m.slice(0, 80)); k.parent = t.id; k.date = t.date; k.round = t.round; k.ord = Date.now() + i; S.tasks.push(k); made.push(k.id); });
     });
     save(); render(); FX.sound.add(); FX.haptic([8, 30, 8]);
-    toast(`${n}個 作った${later ? `（うち${later}個は明日以降のタブ）` : ''}`);
+    toast(`${n}個 作った${later ? `（うち${later}個は明日以降のタブ）` : ''}`, () => { const ids = new Set(made); S.tasks = S.tasks.filter((t) => !ids.has(t.id)); save(); render(); toast('元に戻した'); });
   }
   const PL = PlanEngine({ esc, sheet, closeSheet, toast, create: createPlanned });
 
