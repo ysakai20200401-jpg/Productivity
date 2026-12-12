@@ -1065,3 +1065,6 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 /* ↘ ここから！ ↙（お尻は外側、先は内側の入力欄へ） */
 .here svg.l { transform: scaleX(-1) rotate(-6deg); }
 .here svg.r { transform: rotate(-6deg); }
+/* 矢印が入力欄に被らないよう、入力欄を下げる */
+.inbox { margin-top: 66px; }
+.here { bottom: calc(100% + 4px); }
