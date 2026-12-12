@@ -984,3 +984,9 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .tabsum .of { font-size: 14px; }
 .tabsum .ok { margin-left: 8px; color: var(--accent2); font-weight: 700; }
 .tabs { margin-bottom: 12px; }
+/* のこり件数をど真ん中に大きく */
+.tabsum { justify-content: center; margin: 10px 0 14px; font-size: 14px; }
+.tabsum b { font-size: 56px; margin: 0 2px 0 6px; }
+.tabsum .u { font-size: 16px; }
+.tabsum .of { font-size: 16px; margin-left: 2px; }
+.dots { justify-content: center; }
