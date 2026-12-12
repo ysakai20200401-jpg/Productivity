@@ -976,3 +976,11 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 /* ストックはリストのアイコン。件数は右上のバッジ */
 .tabs .stock-btn { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; border-radius: 8px; margin-bottom: 6px; }
 .tabs .stock-btn b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--ink); color: #111; font-family: inherit; font-weight: 700; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+
+/* タブの下：その日のこり何個 */
+.tabsum { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+.tabsum b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; color: var(--ink); margin-left: 4px; }
+.tabsum .u { color: var(--ink); font-size: 14px; }
+.tabsum .of { font-size: 14px; }
+.tabsum .ok { margin-left: 8px; color: var(--accent2); font-weight: 700; }
+.tabs { margin-bottom: 12px; }

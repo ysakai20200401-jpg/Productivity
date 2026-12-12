@@ -163,6 +163,10 @@
     $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
       + `<button class="stock-btn" data-act="stock" title="ストック" aria-label="ストック（${stockTasks().length}件）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg>${stockTasks().length ? `<b>${stockTasks().length}</b>` : ''}</button>`;
     $('dots').classList.toggle('hidden', tab !== 0);
+    $('tabsum').innerHTML = tab
+      ? `<span class="k">${DAYNAME[tab]}やること</span><b>${dayTasks(tab).length}</b><span class="u">個</span>`
+      : rt.length ? `<span class="k">今日のこり</span><b>${openR}</b><span class="u">個</span><span class="of">/ ${rt.length}</span>${openR ? '' : '<span class="ok">全部片付いた</span>'}`
+        : '<span class="k">今日やることを書こう</span>';
     $('stockN').textContent = stockTasks().length || '';
     input.placeholder = `${DAYNAME[tab]}やることを書く（複数行OK）`;
     if (tab) { renderFuture(tab); return; }
