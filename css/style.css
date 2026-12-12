@@ -930,3 +930,22 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 @keyframes goIn { from { transform: scale(.6); opacity: 0; } }
 .inbox #addForm .hint { padding: 0 10px 8px; margin: 0; }
 .inbox .carry { border: none; border-top: 1px dashed #3a3a40; border-radius: 0; margin: 0 6px; padding: 10px 4px 12px; }
+
+/* 点線は灰色。虹色はうしろのグロー（ゆっくり回る） */
+@property --rb { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.inbox { isolation: isolate; border-radius: 9px; }
+.inbox::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; pointer-events: none;
+  background: conic-gradient(from var(--rb), #ff5a5f, #ffd23f, #3ee6b5, #4fb3ff, #a879ff, #ff5a5f);
+  filter: blur(16px); opacity: .32; transition: opacity .3s;
+  animation: rbSpin 6s linear infinite;
+}
+.inbox::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: color-mix(in srgb, var(--bg) 94%, transparent); pointer-events: none; }
+.inbox:focus-within::before { opacity: .55; }
+@keyframes rbSpin { to { --rb: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .inbox::before { animation: none; } }
+.inbox .rainbow rect, .inbox:focus-within .rainbow rect { stroke: #4a4a52; opacity: 1; stroke-width: 1.5; }
+.inbox:focus-within .rainbow rect { stroke: #6a6870; }
+.inbox:focus-within .rainbow { filter: none; }
+.inbox::before { inset: -3px; filter: blur(14px); opacity: .6; }
+.inbox:focus-within::before { opacity: .9; }
