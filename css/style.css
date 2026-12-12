@@ -1068,3 +1068,7 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 /* 矢印が入力欄に被らないよう、入力欄を下げる */
 .inbox { margin-top: 66px; }
 .here { bottom: calc(100% + 4px); }
+/* 文字は少し下、矢は入力欄に刺さる。のこり箱の下に少し余白 */
+.here span { margin-top: 16px; }
+.here { bottom: calc(100% - 3px); }
+.tabsum { margin-bottom: 30px; }
