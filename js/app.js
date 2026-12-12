@@ -747,7 +747,9 @@
   let timerIv = 0;
   function openDoing(t, five) {
     if (!t.startedAt) t.startedAt = Date.now();
-    run = { id: t.id, seg: Date.now(), five: five ? Date.now() + 5 * 60000 : null };
+    run = { id: t.id, seg: Date.now(), pomo: null };
+    pomoStart('work', five ? 5 * MIN : WORK, five ? 'まず5分' : '集中');
+    if (five) run.pomo.then20 = true;
     save(); show('doing'); renderDoing(); startTimer();
     CV.enter(t);
   }
@@ -755,26 +757,49 @@
   function pauseRun() { const t = curTask(); if (run && run.seg && t) { t.work += Date.now() - run.seg; run.seg = null; save(); } }
   function resumeRun() { if (run && !run.seg) run.seg = Date.now(); }
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
-  function tickTimer() {
-    const t = curTask(), el = $('timer'); if (!t || !el) return;
-    if (t.think) CV.tick(t);
-    if (run.five) {
-      const left = run.five - Date.now();
-      if (left <= 0) { run.five = null; fiveDone(); }
-      else { el.className = 'timer countdown'; el.innerHTML = `${fmt(left)}<small>まず5分</small>`; return; }
+  // ---------- ポモドーロ：25分集中 → 3分リセット → 25分…（まず5分なら 5分 → 20分 → 3分 → 25分…） ----------
+  const MIN = 60000, WORK = 25 * MIN, BREAK = 3 * MIN;
+  function pomoStart(phase, ms, label) { run.pomo = { phase, end: Date.now() + ms, total: ms, left: null, label }; }
+  function pomoLeft(p) { return p.left != null ? p.left : p.end - Date.now(); }
+  function pomoHold() { const p = run && run.pomo; if (p && p.phase === 'work' && p.left == null) p.left = Math.max(0, p.end - Date.now()); }
+  function pomoGo() { const p = run && run.pomo; if (p && p.left != null) { p.end = Date.now() + p.left; p.left = null; } }
+  function onDoing() { return !$('doing').classList.contains('hidden'); }
+  function pomoNext() {
+    const p = run.pomo;
+    if (p.phase === 'work' && p.then20) {
+      pomoStart('work', 20 * MIN, '集中');
+      FX.sound.stage(); FX.haptic([20, 40, 20]); FX.banner('<small>5分 着手できた</small>このまま20分', 'stage');
+    } else if (p.phase === 'work') {
+      pauseRun(); pomoStart('break', BREAK, 'リセット');
+      FX.sound.stage(); FX.softGlow(innerWidth / 2, innerHeight / 3); FX.haptic([20, 40, 20]);
+      FX.banner('<small>25 MIN</small>おつかれ！', 'stage');
+      if (onDoing()) breakSheet();
+    } else {
+      if ($('breakSheet')) closeSheet();
+      resumeRun(); pomoStart('work', WORK, '集中');
+      FX.sound.whoosh(); FX.haptic([10, 30, 20]); FX.banner('<small>RESET OK</small>次の25分', 'stage');
     }
-    const ms = t.work + (run.seg ? Date.now() - run.seg : 0);
-    el.className = 'timer';
-    el.innerHTML = `${fmt(ms)}${t.think && t.think.appetite && t.think.appetite !== '決めない' ? `<small>目安 ${t.think.appetite}</small>` : ''}`;
   }
-  function fiveDone() {
-    FX.sound.stage(); FX.softGlow(innerWidth / 2, innerHeight / 3); FX.haptic([20, 40, 20]);
-    FX.banner('<small>5 MIN</small>着手できた', 'stage');
-    sheet(`<h2>5分、着手できた。</h2><p class="sub">これは「始められた」という達成。タスクの完了とは別。<br>続けても、ここで区切ってもいい。</p>
+  function breakSheet() {
+    sheet(`<div id="breakSheet"></div><h2>25分、おつかれ。</h2><p class="sub">3分のリセットタイム。ミニゲームで頭を切り替えてもいい。<br>終わると次の25分が自動で始まる。</p>
       <div class="opt-list">
-        <button class="opt" data-act="sheet-close"><span class="ic">▶</span><div>このまま続ける</div></button>
-        <button class="opt" data-act="doing-back"><span class="ic">⏸</span><div>ここで区切る<small>一覧に戻る。次の一手は残る</small></div></button>
+        <button class="opt" data-act="game" data-g="smash"><span class="ic">💥</span><div>SMASH<small>何も考えずに壊す（衝撃・発散）</small></div></button>
+        <button class="opt" data-act="game" data-g="wipe"><span class="ic">🫧</span><div>WIPE<small>曇りを拭って晴らす（混乱 → 明快）</small></div></button>
+        <button class="opt" data-act="sheet-close"><span class="ic">☕</span><div>そのまま休む<small>画面から離れて、伸びをする</small></div></button>
       </div>`);
+  }
+  const RING = 2 * Math.PI * 44;
+  function tickTimer() {
+    const t = curTask(), el = $('timer'); if (!t || !el || !run || !run.pomo) return;
+    if (t.think) CV.tick(t);
+    let p = run.pomo;
+    if (p.left == null && p.end - Date.now() <= 0) { pomoNext(); p = run.pomo; }
+    const left = Math.max(0, pomoLeft(p));
+    if (!el.querySelector('.gauge')) el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="44"/><circle class="gauge" cx="50" cy="50" r="44" stroke-dasharray="${RING}"/></svg><div class="tm"><b></b><small></small></div>`;
+    el.className = `timer pomo ph-${p.phase}${p.left != null ? ' held' : ''}`;
+    el.querySelector('.gauge').style.strokeDashoffset = RING * (1 - left / p.total);
+    el.querySelector('.tm b').textContent = fmt(left + 999);
+    el.querySelector('.tm small').textContent = p.left != null ? '一時停止' : p.label;
   }
 
   function renderDoing() {
@@ -804,7 +829,7 @@
   let restReturn = 'restart', gameFrom = null;
   function startReset(game) {
     const t = curTask();
-    pauseRun(); closeSheet();
+    pauseRun(); pomoHold(); closeSheet();
     if (t) { (t.resets ||= []).push(Date.now()); save(); }
     S.lastGame = game; save();
     gameFrom = t ? t.id : null; nudge = false; afterReset = true;
@@ -869,7 +894,7 @@
     show('restart');
   }
   function openRest(ret) {
-    restReturn = ret; pauseRun();
+    restReturn = ret; pauseRun(); pomoHold();
     document.body.dataset.mood = 'rest';
     $('restInner').innerHTML = `<div class="breath"></div><h2 class="display" style="font-size:28px;margin-bottom:14px">休憩</h2>
       <p>画面から離れて大丈夫。<br>水を飲む、伸びをする、外を見る。<br>戻ったら、一つだけやろう。</p>
@@ -1108,7 +1133,7 @@
   function backToDoing() {
     if (!gameFrom && !curTask()) { show('today'); return; }
     afterReset = false;
-    show('doing'); resumeRun(); startTimer(); renderDoing();
+    show('doing'); pomoGo(); if (!run || !run.pomo || run.pomo.phase === 'work') resumeRun(); startTimer(); renderDoing();
   }
 
   $('btnReset').onclick = resetMenu;
