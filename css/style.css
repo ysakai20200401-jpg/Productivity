@@ -1004,3 +1004,8 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 
 /* 名言より上（ロゴ・日付・のこり・壊した）は出さない */
 #today > .top { display: none; }
+
+/* 背景の霧（タイルの継ぎ目が四角く見える）をなくす */
+#world .fog { display: none; }
+/* 「今日のこり」の上下をゆったり */
+.tabsum { margin: 26px 0 28px; }
