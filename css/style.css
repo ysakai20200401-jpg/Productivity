@@ -1092,3 +1092,80 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .trow .timer.pomo .tm b { font-size: 34px; letter-spacing: -.01em; }
 .trow .timer.pomo .tm small { font-size: 12px; }
 @media (max-width: 420px) { .trow .timer.pomo { width: 150px; height: 150px; } .trow .timer.pomo .tm b { font-size: 29px; } }
+
+/* ===== WAKE UP ENGINE ===== */
+body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255, 207, 74, .14); --bg: #12110c; }
+.fdock .aux .wake-btn, .wake-btn { color: #ffcf4a !important; font-weight: 700; }
+.fdock .aux .wake-btn:hover { color: #ffe08a !important; }
+#wake { display: flex; justify-content: center; }
+.wk { max-width: 520px; width: 100%; padding-top: 34px; padding-bottom: 40px; text-align: center; }
+.wk-k { font-size: 11px; letter-spacing: .22em; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+.wk-q { font-size: clamp(28px, 7vw, 40px); margin: 0 0 22px; }
+.wk-lead { color: var(--muted); margin: -10px 0 20px; }
+.wk-opts { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.wk-opts button { width: 100%; text-align: left; border-radius: 12px; padding: 16px 18px; cursor: pointer; }
+.wk-opts b { display: block; font-size: 17px; }
+.wk-opts small { display: block; font-size: 12.5px; margin-top: 3px; opacity: .75; }
+.wk-main { background: var(--accent); color: #1a1505; border: none; box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 30%, transparent); }
+.wk-main:hover { filter: brightness(1.06); }
+.wk-opt { background: var(--bg2); color: var(--ink); border: 1px solid var(--line); }
+.wk-opt:hover, .wk-opt.cur { border-color: var(--accent); }
+.wk-back { display: flex; flex-direction: column; gap: 8px; }
+.wk-bk { font-size: 14px; font-weight: 700; color: var(--ink); padding: 0 4px; }
+.wk-bk span { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.wk-note { color: var(--muted); font-size: 12.5px; margin: 16px 0 0; line-height: 1.7; }
+.wk-hint { color: var(--accent2); font-size: 13px; margin: 12px 0 0; }
+.wk-tnote { margin: 18px auto 0; font-size: 12.5px; color: var(--muted); padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; display: inline-block; }
+.wk-tnote b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.wk-sub { display: flex; justify-content: center; gap: 22px; margin-top: 22px; }
+.wk-sub button { background: none; border: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wk-sub button:hover { color: var(--ink); }
+.wk-res { display: inline-block; font-size: 12.5px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 999px; padding: 4px 12px; margin-bottom: 14px; }
+.wk-cards { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 6px; }
+.wk-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 16px; }
+.wk-card b { display: block; font-size: 15px; margin-bottom: 4px; }
+.wk-card span { font-size: 13px; color: var(--muted); line-height: 1.7; }
+.wk-card strong { color: var(--ink); }
+.wk-btns { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 22px auto 0; }
+.wk-fine { font-size: 11.5px; color: #6c6a72; margin-top: 20px; line-height: 1.7; }
+/* ゲーム共通 */
+.wk-ghud { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.wk-gn { font-size: 12px; font-weight: 700; letter-spacing: .18em; color: var(--accent); }
+.wk-gt { font-family: "Dela Gothic One", sans-serif; font-size: 22px; font-variant-numeric: tabular-nums; }
+.wk-x { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
+.wk-ins { font-size: 18px; font-weight: 700; margin: 6px 0 18px; }
+.wk-foot { color: var(--muted); font-size: 12px; margin-top: 18px; }
+/* REACTION */
+.wk-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; max-width: 460px; margin: 0 auto; touch-action: manipulation; }
+.wk-cell { aspect-ratio: 1; border-radius: 50%; border: 2px solid #2c2c33; background: #1d1d22; position: relative; cursor: pointer; padding: 0; transition: background .12s, border-color .12s, transform .12s; }
+.wk-cell i { position: absolute; inset: 18%; border-radius: 50%; }
+.wk-cell.pre { border-color: color-mix(in srgb, var(--accent) 45%, #2c2c33); }
+.wk-cell.on { background: var(--accent); border-color: #fff6d0; transform: scale(1.08); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 45%, transparent); }
+.wk-cell.on i { border: 3px solid #1a1505; }
+.wk-cell.pop { animation: wkPop .3s var(--ease-out); }
+@keyframes wkPop { 0% { transform: scale(1.1); background: #fff6d0; } 100% { transform: scale(.9); background: #1d1d22; } }
+/* BRAIN IGNITION */
+.wk-qn { color: var(--muted); font-size: 12px; letter-spacing: .1em; }
+.wk-prob { font-size: clamp(44px, 12vw, 72px); margin: 18px 0 24px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.wk-prob.smash { color: var(--accent); animation: wkSmash .55s var(--ease-out) both; }
+@keyframes wkSmash { 0% { transform: scale(.8); } 35% { transform: scale(1.25); } 100% { transform: scale(1.6); opacity: 0; filter: blur(3px); } }
+.wk-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 380px; margin: 0 auto; }
+.wk-a { position: relative; height: 64px; border-radius: 12px; background: var(--bg2); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; }
+.wk-a b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 24px; }
+.wk-a .kb { position: absolute; left: 10px; top: 7px; font-size: 10px; color: #6c6a72; }
+.wk-a:hover:not(:disabled) { border-color: var(--accent); }
+.wk-a:disabled { cursor: default; }
+.wk-a.ok { border-color: #3ee6b5; background: color-mix(in srgb, #3ee6b5 16%, var(--bg2)); }
+.wk-a.ng { opacity: .45; }
+/* BODY BOOST */
+.wk-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+.wk-step { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 6px 10px; color: #5c5a62; transition: all .3s; }
+.wk-step svg { width: 54px; height: 54px; display: block; margin: 0 auto 4px; }
+.wk-step b { font-size: 13px; }
+.wk-step.cur { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); }
+.wk-step.done { color: #8e8c94; }
+.wk-now { font-size: 17px; font-weight: 700; min-height: 1.6em; }
+.wk-big { font-size: 54px; margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
+.wk-energy { height: 10px; border-radius: 5px; background: #24242a; overflow: hidden; max-width: 420px; margin: 0 auto; }
+.wk-energy i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3ee6b5, var(--accent)); border-radius: 5px; transition: width .25s linear; }
+@media (prefers-reduced-motion: reduce) { .wk-cell, .wk-prob.smash, .wk-cell.pop { animation: none !important; transition: none !important; } }

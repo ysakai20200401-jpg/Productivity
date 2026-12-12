@@ -136,7 +136,7 @@
           <span class="ficons">${n ? '<button data-cv="missions" title="ミッション一覧" aria-label="ミッション一覧">☰</button>' : ''}<button data-cv="board" title="全体を見る" aria-label="全体を見る">◎</button></span></div>
         <div class="trow"><div class="timer" id="timer"></div></div>
         <div class="focus ${m}">${body.html}</div>`;
-      $('dockInner').innerHTML = `<div class="fdock">${body.primary || ''}<div class="aux">${body.aux != null ? body.aux : defaultAux(R, m)}</div></div>`;
+      $('dockInner').innerHTML = `<div class="fdock">${body.primary || ''}<div class="aux">${body.aux != null ? body.aux : defaultAux(R, m)}<button class="wake-btn" data-act="wake">眠い！</button></div></div>`;
     }
     function defaultAux(R, m) {
       return `<button data-act="stuck">詰まった</button><button data-cv="memo">メモする</button>${m !== 'think' ? `<button data-cv="${isThink(R) ? 'think-open' : 'think-start'}">${isThink(R) ? '考える' : '考える仕事にする'}</button>` : ms(R).length ? '<button data-cv="think-close">ミッションへ</button>' : ''}`;

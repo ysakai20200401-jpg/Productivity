@@ -678,7 +678,7 @@
 
   // ================= 画面遷移 =================
   let curScreen = 'today';
-  const SCREENS = ['entry', 'define', 'doing', 'game', 'restart', 'rest', 'closed'];
+  const SCREENS = ['entry', 'define', 'doing', 'game', 'restart', 'rest', 'wake', 'closed'];
   function show(name) {
     curScreen = name;
     if (IG) IG.setScreen(name);
@@ -717,6 +717,7 @@
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
         <button class="btn quiet small" data-act="end-drop">やめる</button>
         <button class="btn quiet small" data-act="end-release">延期する</button>
+        <button class="btn quiet small wake-btn" data-act="wake">眠い！</button>
         ${t.parent ? '' : '<button class="btn quiet small" data-act="end-stock">ストックに戻す</button>'}
         ${t.parent ? '' : `<button class="btn quiet small" data-act="sub-from-entry">${kids(t.id).length ? 'ミッションを足す' : 'ミッションに分ける'}</button>`}
       </div>
@@ -1083,6 +1084,7 @@
 
       case 'doing-back': { if (t) CV.leave(t); pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
       case 'reset': startReset(S.lastGame || 'smash'); break;
+      case 'wake': wakeStart(); break;
       case 'stuck': stuckSheet(); break;
       case 'st-reset': case 'reset-menu': resetMenu(); break;
       case 'nudge-x': nudge = false; render(); break;
@@ -1153,6 +1155,56 @@
   let lastDay = today();
   setInterval(() => { if (today() !== lastDay) { lastDay = today(); if (curScreen === 'today' || curScreen === 'closed') show('today'); } }, 30000);
 
+  // ================= WAKE UP（眠い！）：作業状態とポモドーロを止めて保存 → 仕事に戻るときだけ残り時間から再開 =================
+  let WK = null;
+  function wakeStart() {
+    if (S.wake) { WK.open(); return; } // 多重起動しない
+    const fromDoing = curScreen === 'doing' && curTask();
+    const t = fromDoing ? curTask() : task(entryId); if (!t) return;
+    let snap = null;
+    if (fromDoing && run.pomo) {
+      const p = run.pomo, wasRunning = p.left == null, left = Math.max(0, pomoLeft(p));
+      snap = { phase: p.phase, left, total: p.total, label: p.label, then20: !!p.then20, wasRunning };
+      p.left = left; // 止める
+    }
+    if (fromDoing) pauseRun(); // 作業時間に WAKE UP の時間を足さない
+    closeSheet();
+    S.wake = { id: uid(), taskId: t.id, from: fromDoing ? 'doing' : 'entry', snap, at: Date.now(), mode: null, game: null };
+    save(); FX.haptic(10);
+    WK.open();
+  }
+  function wakeLog(w, how) {
+    (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
+    if (S.wakeLog.length > 200) S.wakeLog = S.wakeLog.slice(-200);
+  }
+  function wakeReturn() {
+    const w = S.wake; if (!w) return; // 復帰は一度だけ
+    S.wake = null; wakeLog(w, 'return'); save();
+    const t = task(w.taskId);
+    if (!t || t.status !== 'open') { run = null; clearInterval(timerIv); show('today'); toast('元のタスクはもう終わっている'); return; }
+    if (w.from === 'entry') { openEntry(t.id); return; }
+    if (!run || run.id !== t.id) run = { id: t.id, seg: null, pomo: null };
+    if (w.snap) {
+      const s = w.snap;
+      run.pomo = { phase: s.phase, total: s.total, label: s.label, then20: s.then20, left: s.left, end: Date.now() + s.left };
+      if (s.wasRunning) run.pomo.left = null;
+    }
+    const p = run.pomo;
+    if (p && p.left == null && p.phase === 'work') resumeRun();
+    show('doing'); renderDoing(); startTimer();
+  }
+  function wakeLeave() {
+    const w = S.wake; if (w) { S.wake = null; wakeLog(w, 'leave'); save(); }
+    if (run && w && run.id === w.taskId) { pauseRun(); clearInterval(timerIv); run = null; }
+    show('today');
+  }
+  WK = WakeEngine({ esc, save, S: () => S, task: (id) => task(id), show: (n) => show(n), ret: wakeReturn, leave: wakeLeave,
+    info(id) {
+      const t = task(id); if (!t) return null;
+      const f = CV.focus(t), m = f && f.mid && task(f.mid);
+      return { title: t.text, mission: m && m.status === 'open' ? m.text : '', next: CV.nextMove(t) || '' };
+    } });
+
   // ================= boot =================
   if (window.IgniteEngine) {
     IG = IgniteEngine({ S: () => S, saveLocal, sheet, closeSheet, toast, esc, reopenSettings: () => settingsSheet() });
@@ -1176,6 +1228,7 @@
     backToDoing: () => backToDoing(),
     startThinking: (R) => startThinking(R, false) });
   if (S.tasks.filter((t) => !t.parent).reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
-  if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
+  if (S.wake && task(S.wake.taskId)) WK.resume(); // 再読み込みしても、止めた残り時間と作業状態を保つ
+  else if (day().closed) showClosed(false); else { show('today'); if (IG) setTimeout(() => IG.event('open'), 400); }
   autosize();
 })();
