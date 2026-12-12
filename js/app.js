@@ -177,7 +177,7 @@
 
     $('nextline').innerHTML = nudge && open.length
       ? `<span class="nudge">手が止まってる？<button class="linkbtn" data-act="reset-menu">30秒だけ壊す</button><button class="linkbtn x" data-act="nudge-x" aria-label="閉じる">×</button></span>`
-      : open.length > 1 && next ? `<span>次はこれ →</span><button class="linkbtn" data-act="next-cycle">別のにする</button>` : '';
+      : '';
     if (!open.length) {
       list.innerHTML = rt.length ? '' : '<li class="empty">まだ何もない。殴り書きしよう。</li>';
     } else {
