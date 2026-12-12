@@ -163,6 +163,7 @@
     $('tabs').innerHTML = DAYNAME.map((n, i) => `<button class="${tab === i ? 'on' : ''}" data-act="tab" data-t="${i}">${n}<b>${i ? dayTasks(i).length : open.length}</b></button>`).join('')
       + `<button class="stock-btn" data-act="stock">ストック<b>${stockTasks().length}</b></button>`;
     $('dots').classList.toggle('hidden', tab !== 0);
+    $('stockN').textContent = stockTasks().length || '';
     input.placeholder = `${DAYNAME[tab]}やることを書く（複数行OK）`;
     if (tab) { renderFuture(tab); return; }
     // ゴールへの距離
@@ -255,10 +256,10 @@
   // ---------- ストック（いつかやる箱）：モーダルで開く ----------
   function stockModal(focus) {
     const stk = stockTasks();
-    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、「今日へ」で今日の一覧に入る。</p>
+    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
       <div class="stock-add"><input id="stockIn" maxlength="80" placeholder="いつかやることを書く（Enterで追加）" enterkeyhint="done" autocomplete="off"></div>
       <div class="stock-list">${stk.length ? stk.map((t) => `<div class="srow"><button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
-        <button class="today-btn" data-act="to-today" data-id="${t.id}" data-from="stock">今日へ</button></div>`).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
+        <button class="today-btn" data-act="to-day" data-d="${tab}" data-id="${t.id}" data-from="stock">${DAYNAME[tab]}へ</button></div>`).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
       <button class="btn small" style="margin-top:16px" data-act="sheet-close">閉じる</button>`);
     const i = $('stockIn');
     i.addEventListener('keydown', (e) => {
@@ -972,7 +973,12 @@
       case 'stock': stockModal(); break;
       case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
       case 'to-stock': { const tk = task(b.dataset.id); if (!tk) break; toStock(tk); save(); closeSheet(); render(); toast('ストックに入れた'); break; }
-      case 'to-day': { const tk = task(b.dataset.id), off = +b.dataset.d; if (!tk) break; toDay(tk, off); save(); closeSheet(); render(); FX.sound.add(); toast(`「${tk.text.slice(0, 14)}」を${DAYNAME[off]}に入れた`); break; }
+      case 'stock-pick': stockModal(); break;
+      case 'to-day': {
+        const tk = task(b.dataset.id), off = +b.dataset.d; if (!tk) break; toDay(tk, off); save(); render(); FX.sound.add(); FX.haptic(8);
+        if (b.dataset.from === 'stock' && stockTasks().length) stockModal(); else closeSheet();
+        toast(`「${tk.text.slice(0, 14)}」を${DAYNAME[off]}に入れた`); break;
+      }
       case 'to-today': {
         const tk = task(b.dataset.id); if (!tk) break; toToday(tk); save(); render(); FX.sound.add(); FX.haptic(8);
         if (b.dataset.from === 'stock') stockModal(); else closeSheet();

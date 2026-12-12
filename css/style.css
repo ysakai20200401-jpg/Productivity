@@ -956,3 +956,9 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
+/* ストックから追加（入力が空のときだけ。入力すると「追加」に替わる） */
+.inbox .from-stock { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-right: 4px; padding: 0 12px; border-radius: 6px; background: none; border: 1px solid color-mix(in srgb, var(--accent) 60%, #3a3a40); color: var(--accent); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.inbox .from-stock:hover { background: var(--accent); color: #111; }
+.inbox .from-stock b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 11px; }
+.inbox .from-stock b:empty { display: none; }
+.inbox #addForm.has-text .from-stock { display: none; }
