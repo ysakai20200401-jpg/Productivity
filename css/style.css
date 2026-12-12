@@ -962,3 +962,9 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .inbox .from-stock b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 11px; }
 .inbox .from-stock b:empty { display: none; }
 .inbox #addForm.has-text .from-stock { display: none; }
+/* 「＋ ストックから」は前の日の残りと同じ黒いチップ。入力欄の下 */
+.inbox .stock-row { padding: 0 10px 12px; }
+.inbox .from-stock, .inbox .from-stock:hover { display: inline-flex; height: auto; margin: 0; padding: 6px 12px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 400; }
+.inbox .from-stock:hover { border-color: var(--accent); }
+.inbox .from-stock b { color: var(--muted); margin-left: 2px; }
+.inbox .carry { padding-top: 10px; }
