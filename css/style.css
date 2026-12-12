@@ -1,4 +1,4 @@
-/* BUKKOWASU.（仮） v0.2 prototype */
+/* BUTTAOSU. v0.2 prototype */
 :root {
   --bg: #0e0e10;
   --bg2: #16161a;
@@ -852,3 +852,34 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 @keyframes lineGlow { 50% { box-shadow: 0 14px 20px -11px var(--accent); } }
 @media (prefers-reduced-motion: reduce) { .foot .add textarea { animation: none; } }
 .foot .add-go { height: 38px; border-radius: 99px; margin-bottom: 4px; }
+.foot .add-go { border-radius: 6px; }
+
+/* タブ：今日 / ストック */
+.tabs { display: flex; gap: 22px; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: none; color: var(--muted); font-size: 15px; font-weight: 700; padding: 8px 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 7px; min-height: 40px; }
+.tabs button b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 12px; color: inherit; opacity: .8; }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs button:hover { color: var(--ink); }
+.dots.hidden { display: none; }
+
+/* ストックのカード */
+.card.stock .row { align-items: center; }
+.card.stock .txt { flex: 1; min-width: 0; text-align: left; cursor: pointer; }
+.today-btn { flex-shrink: 0; background: var(--slab-ink); color: var(--slab); border: none; border-radius: 6px; padding: 8px 12px; font-size: 13px; font-weight: 700; min-height: 36px; }
+.today-btn:hover { background: var(--accent); color: #111; }
+
+/* タグ */
+.tgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tg { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 4px; border: 1.5px solid transparent; white-space: nowrap; }
+.tg-easy { background: #3ee6b5; color: #062a20; }
+.tg-fun { background: #ffd23f; color: #2a2100; }
+.tg-heavy { background: #8f6bff; color: #fff; }
+.tg-rush { background: #ff5a1f; color: #111; }
+.tg-etc { background: #5c5a62; color: #fff; }
+.tagrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 18px; }
+#sheet .tagrow { justify-content: flex-start; }
+.tagrow .tg { font-size: 13px; padding: 7px 11px; min-height: 34px; cursor: pointer; }
+.tagrow .tg:not(.on) { background: transparent; color: var(--muted); border-color: #3a3a40; }
+.tagrow .tg:not(.on):hover { color: var(--ink); border-color: var(--accent); }
+.tagrow .tg-add { background: transparent; color: var(--muted); border: 1.5px dashed #3a3a40; }
+.tg-in { width: 8em; background: var(--bg2); border: 1.5px solid var(--accent); border-radius: 4px; color: var(--ink); font-size: 13px; padding: 6px 8px; outline: none; }

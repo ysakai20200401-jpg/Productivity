@@ -1,4 +1,4 @@
-/* BUKKOWASU.（仮） v0.2 prototype — app */
+/* BUTTAOSU. v0.2 prototype — app */
 (() => {
   // ================= utils =================
   const $ = (id) => document.getElementById(id);
@@ -128,6 +128,15 @@
   const list = $('list');
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
+  let tab = 'today'; // today | stock（いつかやる箱）
+  const stockTasks = () => S.tasks.filter((t) => !t.parent && t.stock && t.status === 'open').sort(byOrd);
+  // タグ：プリセット＋自分で足したもの
+  const PRESET_TAGS = ['簡単そう', '楽しそう', '重そう', '急ぎ'];
+  const allTags = () => [...PRESET_TAGS, ...(S.customTags || []).filter((x) => !PRESET_TAGS.includes(x))];
+  const tagCls = (g) => ({ 簡単そう: 'easy', 楽しそう: 'fun', 重そう: 'heavy', 急ぎ: 'rush' }[g] || 'etc');
+  const tagChips = (t) => (t.tags || []).map((g) => `<span class="tg tg-${tagCls(g)}">${esc(g)}</span>`).join('');
+  const tagRow = (t) => `<div class="tagrow" id="tagRow" data-id="${t.id}">${allTags().map((g) => `<button class="tg tg-${tagCls(g)} ${(t.tags || []).includes(g) ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button class="tg tg-add" data-act="tag-new" data-id="${t.id}">＋ タグ</button></div>`;
+  function refreshTagRow(t) { const r = $('tagRow'); if (r) r.outerHTML = tagRow(t); }
   let IG = null; // IGNITION ENGINE（応援・名言）
   let CV = null; // CONVERGE ENGINE（思考タスク）
   let afterReset = false;
@@ -149,6 +158,11 @@
     $('date').textContent = jpDate(today()) + (d.round > 1 ? `　ROUND ${d.round}` : '');
     $('remain').innerHTML = `${openR}<small>/${rt.length}</small>`;
     $('kills').textContent = kills();
+    const stk = stockTasks();
+    $('tabs').innerHTML = `<button class="${tab === 'today' ? 'on' : ''}" data-act="tab" data-t="today">今日<b>${open.length}</b></button><button class="${tab === 'stock' ? 'on' : ''}" data-act="tab" data-t="stock">ストック<b>${stk.length}</b></button>`;
+    $('dots').classList.toggle('hidden', tab === 'stock');
+    input.placeholder = tab === 'stock' ? 'いつかやることをストックする（複数行OK）' : '今日やることを書く（複数行OK）';
+    if (tab === 'stock') { renderStock(stk); return; }
     // ゴールへの距離
     const next = nextTask();
     $('dots').innerHTML = rt.map((t) => `<i class="${t.status !== 'open' ? 'on' : next && t.id === next.id ? 'next' : ''}"></i>`).join('');
@@ -177,7 +191,7 @@
             ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"><button class="linkbtn" data-act="sub-builder" data-id="${t.id}">ゴールから考える</button></li>` : ''}</ul>` : '';
         return `<li class="group" data-gid="${t.id}"><div class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''} ${ripe ? 'ripe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
           ${isNext ? '<span class="tag">NEXT</span>' : ''}
-          <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}</span>${kind}${subChip}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
+          <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</span>${kind}${subChip}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
         </div>${subs}</li>`;
       }).join('');
       list.querySelectorAll('.card').forEach((li) => attachPress(li, task(li.dataset.id)));
@@ -212,7 +226,38 @@
     const old = S.tasks.filter((t) => !t.parent && t.status === 'open' && t.date < today());
     $('carry').innerHTML = old.length ? `<div class="carry">前の日の残り ${old.length}件。今日もやるものだけ選んで入れる（自動では入れない）。
       <div class="row">${old.slice(0, 8).map((t) => `<button class="chip" data-act="carry" data-id="${t.id}">＋ ${esc(t.text)}</button>`).join('')}
-      <button class="linkbtn" data-act="carry-drop">残りは手放す</button></div></div>` : '';
+      <button class="linkbtn" data-act="carry-stock">残りはストックへ</button><button class="linkbtn" data-act="carry-drop">残りは手放す</button></div></div>` : '';
+  }
+  // ---------- ストック（いつかやる箱） ----------
+  function renderStock(stk) {
+    $('carry').innerHTML = ''; $('after').innerHTML = '';
+    $('nextline').innerHTML = stk.length ? '<span>いつかやること。「今日へ」で今日の一覧に入る。</span>' : '';
+    list.innerHTML = stk.length ? stk.map((t) => `<li class="group"><div class="card stock nofx" data-id="${t.id}" style="--r:${(t.r / 2).toFixed(2)}deg">
+        <div class="row"><button class="txt tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
+        <button class="today-btn" data-act="to-today" data-id="${t.id}">今日へ →</button></div></div></li>`).join('')
+      : '<li class="empty">ストックは空。いつかやることを、ここに貯めておける。</li>';
+    fresh.clear();
+    $('addHint').textContent = 'Enterでストックに追加 / Shift+Enterで改行';
+  }
+  function toToday(t) {
+    const d = day(), rt = roundTasks();
+    if (rt.length && rt.every((x) => x.status !== 'open')) d.round++;
+    if (d.closed) d.closed = false;
+    t.stock = false; t.date = today(); t.round = d.round; t.ord = Date.now();
+    kids(t.id).forEach((k) => { k.date = t.date; k.round = t.round; });
+    fresh.add(t.id);
+  }
+  function toStock(t) {
+    t.stock = true; t.date = null; t.ord = Date.now();
+    kids(t.id).forEach((k) => { k.date = null; });
+    if (day().nextId === t.id) day().nextId = null;
+  }
+  function stockSheet(t) {
+    sheet(`<h2>${esc(t.text)}</h2><p class="sub">ストックの中。タグをつけておくと、今日やるものを選びやすい。</p>
+      ${tagRow(t)}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:18px">
+        <button class="btn" data-act="to-today" data-id="${t.id}">今日やる</button>
+        <button class="btn quiet" data-act="stock-del" data-id="${t.id}">消す</button></div>`);
   }
 
   // ---------- input ----------
@@ -226,6 +271,12 @@
   function addFromInput() {
     const lines = input.value.split(/\n/).map((s) => s.replace(/^[\s・\-*●□☐✓\d.)、]+/, '').trim()).filter(Boolean);
     if (!lines.length) return;
+    if (tab === 'stock') {
+      lines.forEach((l) => { const t = newTask(l.slice(0, 80)); t.stock = true; t.date = null; S.tasks.push(t); });
+      input.value = ''; autosize(); save(); render(); FX.sound.add(); FX.haptic(8);
+      requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
+      return;
+    }
     const d = day(), rt = roundTasks();
     if (rt.length && rt.every((t) => t.status !== 'open')) d.round++; // 新しいラウンド
     if (d.closed) d.closed = false;
@@ -586,12 +637,14 @@
       <div class="label">${t.parent ? 'MISSION' : t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}</div>
       ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
+      ${t.parent ? '' : tagRow(t)}
       ${IG && IG.eventLine('start') ? `<div class="ign-line">${esc(IG.eventLine('start'))}</div>` : ''}
       <div class="main">${main}</div>
       <div class="ends">
         <button class="btn quiet small" data-act="end-done">終わった → 壊す</button>
         <button class="btn quiet small" data-act="end-drop">やめる</button>
         <button class="btn quiet small" data-act="end-release">延期する</button>
+        ${t.parent ? '' : '<button class="btn quiet small" data-act="end-stock">ストックに戻す</button>'}
         ${t.parent ? '' : `<button class="btn quiet small" data-act="sub-from-entry">${kids(t.id).length ? 'ミッションを足す' : 'ミッションに分ける'}</button>`}
       </div>
       <p style="color:#4b4b52;font-size:12px;margin-top:22px">一覧でカードを長押し / 横スワイプでも壊せる</p>`;
@@ -872,6 +925,35 @@
       }
       case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; openKids(tk.id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
       case 'sub-open': openSubInput(b.dataset.id); break;
+      case 'tab': tab = b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
+      case 'to-today': { const tk = task(b.dataset.id); if (!tk) break; toToday(tk); save(); closeSheet(); render(); FX.sound.add(); FX.haptic(8); toast(`「${tk.text.slice(0, 14)}」を今日に入れた`); break; }
+      case 'stock-open': { const tk = task(b.dataset.id); if (tk) stockSheet(tk); break; }
+      case 'stock-del': {
+        const tk = task(b.dataset.id); if (!tk) break;
+        const gone = S.tasks.filter((x) => x.id === tk.id || x.parent === tk.id);
+        S.tasks = S.tasks.filter((x) => !gone.includes(x)); save(); closeSheet(); render();
+        toast('消した', () => { S.tasks.push(...gone); save(); render(); }); break;
+      }
+      case 'end-stock': { const tk = et(); toStock(tk); save(); show('today'); toast('ストックに戻した'); break; }
+      case 'carry-stock': S.tasks.filter((x) => !x.parent && x.status === 'open' && x.date && x.date < today()).forEach(toStock); save(); render(); toast('ストックに移した'); break;
+      case 'tag': {
+        const tk = task(b.dataset.id), g = b.dataset.g; if (!tk) break;
+        tk.tags = (tk.tags || []).includes(g) ? tk.tags.filter((x) => x !== g) : [...(tk.tags || []), g];
+        save(); refreshTagRow(tk); FX.sound.tick(); break;
+      }
+      case 'tag-new': {
+        const r = $('tagRow'); if (!r || r.querySelector('input')) break;
+        b.insertAdjacentHTML('beforebegin', `<input class="tg-in" maxlength="10" placeholder="新しいタグ" enterkeyhint="done">`);
+        const i = r.querySelector('input'); i.focus();
+        const commit = () => {
+          const g = i.value.trim().slice(0, 10), tk = task(b.dataset.id); if (!tk) return;
+          if (g) { if (!allTags().includes(g)) (S.customTags ||= []).push(g); if (!(tk.tags || []).includes(g)) tk.tags = [...(tk.tags || []), g]; save(); }
+          refreshTagRow(tk);
+        };
+        i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); i.blur(); } });
+        i.addEventListener('blur', commit, { once: true });
+        break;
+      }
       case 'sub-from-entry': CV.builder(et(), 'list'); break;
       case 'sub-builder': subOpenFor = null; CV.builder(task(b.dataset.id), 'list'); break;
       case 'carry-drop': S.tasks.filter((x) => x.status === 'open' && x.date < today()).forEach((x) => { x.status = 'dropped'; x.endKind = 'drop'; S.log.push({ id: uid(), at: Date.now(), date: today(), kind: 'drop', taskId: x.id, text: x.text }); }); save(); render(); break;

@@ -125,7 +125,7 @@ window.IgniteEngine = function (ctx) {
   }
 
   // ---------- 表示 ----------
-  const readMs = (q) => Math.min(15000, Math.max(st().set.sec * 1000, 1800 + [...q.text].length * 110)); // 長文は読み切れる長さに
+  const readMs = (q) => Math.round(1.5 * Math.min(15000, Math.max(st().set.sec * 1000, 1800 + [...q.text].length * 110))); // 長文は読み切れる長さに
   function show(q, o = {}) {
     if (!el) return;
     if (!q) { el.classList.add('hidden'); cur = null; stop(); return; }
