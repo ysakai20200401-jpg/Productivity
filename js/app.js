@@ -830,7 +830,7 @@
   }
   const RING = 2 * Math.PI * 44;
   function tickTimer() {
-    pruneRun();
+    if (pruneRun() && curScreen === 'doing') { renderDoing(); return; } // 表示中タスクが変わったら描き直す（renderDoing が tickTimer を呼ぶ）
     const t = curTask(), el = $('timer'); if (!t || !el || !run || !run.pomo) return;
     if (t.think) CV.tick(t);
     let p = run.pomo;
@@ -852,6 +852,7 @@
     const r = Parallel.prune(run.ids, run.id, liveTask);
     if (!r.ids.length) { clearInterval(timerIv); run = null; if (curScreen === 'doing') show('today'); return; }
     run.ids = r.ids; run.id = r.id; if (going) resumeRun(); save();
+    return true;
   }
   function tabsHtml() {
     const ids = runIds(); if (ids.length < 2) return '';
