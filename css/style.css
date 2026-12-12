@@ -1197,23 +1197,29 @@ body[data-mood="wake"] { --accent: #ffcf4a; --accent2: #fff0b8; --glow: rgba(255
 .wk-restopt { opacity: .85; }
 @media (max-width: 420px) { .wk-two { grid-template-columns: 1fr; } .wk-opts .wk-state { padding: 18px 14px; } .wk-state i { font-size: 28px; margin-bottom: 8px; } }
 
-/* モヤモヤ：詰まった / メモする / 考える をまとめる */
-.moya { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 4px; }
+/* モヤモヤ：ホバーで横に広がり（下のメインボタンと同じ幅）、詰まった / メモする / 考える が出る。タッチはタップで開く */
+.moya { display: flex; justify-content: center; margin-bottom: 4px; }
+.moya-box {
+  position: relative; width: 100%; max-width: 148px; height: 46px; overflow: hidden;
+  border-radius: 99px; border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); background: var(--bg2);
+  transition: max-width .32s cubic-bezier(.2, .8, .2, 1), border-color .2s, border-radius .32s;
+}
 .moya-btn {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 16px 6px 12px;
-  border-radius: 99px; border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent);
-  background: var(--bg2); color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .06em; cursor: pointer;
-  transition: color .15s, border-color .15s, background .15s;
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px;
+  background: none; border: none; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .06em; cursor: pointer;
+  transition: opacity .15s;
 }
 .moya-btn svg { width: 30px; height: 18px; }
-.moya-btn:hover, .moya.open .moya-btn { color: var(--ink); border-color: var(--accent); border-style: solid; }
-.moya.open .moya-btn svg { animation: moyaw .6s ease-in-out; }
-@keyframes moyaw { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-8deg) scale(1.08); } 65% { transform: rotate(6deg); } }
-.moya-menu { display: none; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.moya.open .moya-menu { display: flex; animation: moyain .18s ease-out; }
-.moya-menu button {
-  background: var(--bg2); border: 1px solid var(--line); color: var(--ink); border-radius: 99px;
-  padding: 8px 16px; font-size: 13px; min-height: 38px; cursor: pointer;
+.moya-menu {
+  position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  opacity: 0; pointer-events: none; transition: opacity .18s;
 }
-.moya-menu button:hover { border-color: var(--accent); color: var(--accent); }
-@keyframes moyain { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.moya-menu button {
+  background: none; border: none; border-left: 1px solid var(--line); color: var(--ink);
+  font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; padding: 0 6px; transition: background .15s, color .15s;
+}
+.moya-menu button:first-child { border-left: none; }
+.moya-menu button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.moya-box:hover, .moya-box:focus-within, .moya.open .moya-box { max-width: 100%; border-style: solid; border-color: var(--accent); border-radius: 14px; }
+.moya-box:hover .moya-btn, .moya-box:focus-within .moya-btn, .moya.open .moya-btn { opacity: 0; pointer-events: none; }
+.moya-box:hover .moya-menu, .moya-box:focus-within .moya-menu, .moya.open .moya-menu { opacity: 1; pointer-events: auto; transition-delay: .12s; }
