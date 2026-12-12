@@ -738,7 +738,7 @@
   // ================= 思考タスク（CONVERGE ENGINE：js/converge.js） =================
   function startThinking(t, five) {
     CV.init(t); save();
-    if (run && run.id === t.id) { show('doing'); renderDoing(); return; }
+    if (run && run.ids.includes(t.id)) { run.id = t.id; show('doing'); renderDoing(); return; }
     launch(t, five);
   }
   // サブタスク（ミッション）は親の取り組み画面で開く
@@ -747,11 +747,11 @@
     launch(tk, five);
   }
   // ================= NOW DOING =================
-  let run = null; // { id, seg: 開始時刻|null, five: 終了時刻|null }
+  let run = null; // { ids: 並んでいるタスク（表示順）, id: 表示中タスク, seg: 開始時刻|null, pomo }
   let timerIv = 0;
   function openDoing(t, five) {
     if (!t.startedAt) t.startedAt = Date.now();
-    run = { id: t.id, seg: Date.now(), pomo: null };
+    run = { ids: [t.id], id: t.id, seg: Date.now(), pomo: null };
     pomoStart('work', five ? 5 * MIN : WORK, five ? 'まず5分' : '集中');
     if (five) run.pomo.then20 = true;
     save(); show('doing'); renderDoing(); startTimer();
@@ -763,8 +763,34 @@
     if (!start || !(end - start >= 5000)) return; // 5秒未満は記録しない
     S.log.push({ id: uid(), at: start, end, date: ymd(new Date(start)), kind: 'time', what, ...extra });
   }
-  function pauseRun() { const t = curTask(); if (run && run.seg && t) { const now = Date.now(); t.work += now - run.seg; logTime('work', run.seg, now, { taskId: t.id, text: t.text }); run.seg = null; save(); } }
+  // 作業時間は並んでいるタスク数で等分して記録（Parallel.split）
+  function pauseRun() {
+    if (!run || !run.seg) return;
+    const now = Date.now();
+    Parallel.split(run.seg, now, run.ids).forEach((x) => { const t = task(x.id); if (!t) return; t.work += x.end - x.at; logTime('work', x.at, x.end, { taskId: t.id, text: t.text }); });
+    run.seg = null; save();
+  }
   function resumeRun() { if (run && !run.seg) run.seg = Date.now(); }
+  // ---------- 並行タスク：タイマーは1つ、表示中のタスクを切り替えて行き来する ----------
+  const runIds = () => (run ? run.ids : []);
+  function addParallel(t) {
+    if (!run || !t || run.ids.includes(t.id) || run.ids.length >= Parallel.MAX) return false;
+    const going = !!run.seg; pauseRun(); // ここまでを今の分母で確定
+    run.ids.push(t.id); if (!t.startedAt) t.startedAt = Date.now();
+    CV.leave(curTask()); run.id = t.id;
+    if (going) resumeRun(); save(); return true;
+  }
+  function dropParallel(id) {
+    if (!run || !run.ids.includes(id)) return;
+    const going = !!run.seg; pauseRun();
+    const i = run.ids.indexOf(id); run.ids.splice(i, 1);
+    if (run.id === id) run.id = run.ids[Math.max(0, i - 1)];
+    if (going && run.ids.length) resumeRun(); save();
+  }
+  function showTask(id) {
+    if (!run || !run.ids.includes(id) || run.id === id) return;
+    CV.leave(curTask()); run.id = id; renderDoing(); CV.enter(curTask());
+  }
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
   // ---------- ポモドーロ：25分集中 → 3分リセット → 25分…（まず5分なら 5分 → 20分 → 3分 → 25分…） ----------
   const MIN = 60000, WORK = 25 * MIN, BREAK = 3 * MIN;
@@ -1220,7 +1246,8 @@
     const t = task(w.taskId);
     if (!t || t.status !== 'open') { run = null; clearInterval(timerIv); show('today'); toast('元のタスクはもう終わっている'); return; }
     if (w.from === 'entry') { openEntry(t.id); return; }
-    if (!run || run.id !== t.id) run = { id: t.id, seg: null, pomo: null };
+    if (!run || !run.ids.includes(t.id)) run = { ids: [t.id], id: t.id, seg: null, pomo: null };
+    run.id = t.id;
     if (w.snap) {
       const s = w.snap;
       run.pomo = { phase: s.phase, total: s.total, label: s.label, then20: s.then20, left: s.left, end: Date.now() + s.left };
@@ -1276,7 +1303,7 @@
     reopenKid(k) { k.status = 'open'; k.endKind = null; k.endedAt = null; S.log = S.log.filter((l) => !(l.taskId === k.id && l.date === today() && (l.kind === 'done' || l.kind === 'drop'))); },
     setOrder(ids) { ids.forEach((id, i) => { const k = task(id); if (k) k.ord = i; }); },
     pause: () => pauseRun(), resume: () => { resumeRun(); startTimer(); },
-    launch(R) { if (run && run.id === R.id) { show('doing'); renderDoing(); CV.enter(R); } else { entryId = R.id; launch(R, false); } },
+    launch(R) { if (run && run.ids.includes(R.id)) { run.id = R.id; show('doing'); renderDoing(); CV.enter(R); } else { entryId = R.id; launch(R, false); } },
     backToDoing: () => backToDoing(),
     startThinking: (R) => startThinking(R, false) });
   if (S.tasks.filter((t) => !t.parent).reduce((n, t) => n + (CV.migrate(t) ? 1 : 0), 0)) save();
