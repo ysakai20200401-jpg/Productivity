@@ -161,7 +161,7 @@
     save();
   }
   function render() {
-    autoCarry();
+    autoCarry(); renderResume();
     if (curScreen === 'today') document.body.dataset.mood = 'today';
     const d = day(), rt = roundTasks(), open = openToday();
     const openR = rt.filter((t) => t.status === 'open').length;
@@ -699,7 +699,7 @@
     menuClose();
     $('stockFab').classList.toggle('hidden', name !== 'today');
     if (name !== 'today') { const el = $(name); el.classList.remove('screen-enter'); void el.offsetWidth; el.classList.add('screen-enter'); el.scrollTop = 0; }
-    if (name === 'today') render();
+    if (name === 'today') render(); else renderResume();
   }
 
   // ================= STAGE ENTRY（着手の瞬間） =================
@@ -746,12 +746,12 @@
   // ================= 思考タスク（CONVERGE ENGINE：js/converge.js） =================
   function startThinking(t, five) {
     CV.init(t); save();
-    if (run && run.ids.includes(t.id)) { run.id = t.id; show('doing'); renderDoing(); return; }
+    if (run && run.ids.includes(t.id)) { run.id = t.id; resumeDoing(); return; }
     launch(t, five);
   }
   // サブタスク（ミッション）は親の取り組み画面で開く
   function startTask(tk, five) {
-    if (run && run.ids.includes(tk.id)) { run.id = tk.id; show('doing'); renderDoing(); return; } // 並行中のタスクは今の集中画面へ戻る
+    if (run && run.ids.includes(tk.id)) { run.id = tk.id; resumeDoing(); return; } // 並行中のタスクは今の集中画面へ戻り、止めたタイマーを続きから
     if (tk.parent && task(tk.parent)) { const R = task(tk.parent); Object.assign(CV.focus(R), { mid: tk.id, view: null }); save(); entryId = R.id; return launch(R, five); }
     launch(tk, five);
   }
@@ -802,6 +802,30 @@
     CV.leave(curTask()); run.id = id;
     const p = run.pomo; if (p && p.phase === 'work' && p.left == null) resumeRun(); // 別タスクのクリア画面で止まった計測を再開
     renderDoing(); CV.enter(curTask());
+  }
+  // 一覧へ：タイマーを止めて一覧に戻る。run は残し、一覧右下の「再開」で続きから
+  function parkRun() {
+    const t = curTask(); if (t) CV.leave(t);
+    pauseRun(); const p = run && run.pomo; if (p && p.left == null) p.left = Math.max(0, p.end - Date.now());
+    clearInterval(timerIv); closeSheet(); show('today');
+  }
+  function resumeDoing() {
+    if (!run || !curTask()) { show('today'); return; }
+    show('doing'); pomoGo(); if (!run.pomo || run.pomo.phase === 'work') resumeRun(); startTimer(); renderDoing(); CV.enter(curTask());
+  }
+  // 停止：タイマーをリセットして一覧へ（ここまでの作業時間は記録済み）
+  function stopRun() {
+    const t = curTask(); if (t) CV.leave(t);
+    pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today');
+  }
+  function renderResume() {
+    let r = null; try { r = run; } catch (e) { return; } // 起動直後（run 宣言前）
+    if (r && curScreen === 'today') pruneRun();
+    const b = $('resumeFab'), on = !!run && !run.seg && curScreen === 'today' && !!curTask();
+    b.classList.toggle('hidden', !on); if (!on) return;
+    const p = run.pomo, n = run.ids.length;
+    b.querySelector('small').textContent = `${p ? fmt(Math.max(0, pomoLeft(p)) + 999) : ''}${n > 1 ? `・${n}件` : ''}`;
+    b.title = `再開：${curTask().text}`;
   }
   function startTimer() { clearInterval(timerIv); timerIv = setInterval(tickTimer, 500); tickTimer(); }
   // ---------- ポモドーロ：25分集中 → 3分リセット → 25分…（まず5分なら 5分 → 20分 → 3分 → 25分…） ----------
@@ -885,6 +909,8 @@
     pruneRun();
     const t = curTask(); if (!t) return;
     CV.render(t);
+    const bar = $('doingInner').querySelector('.ptabs'), on = bar && bar.querySelector('.ptab.on'); // 並びが長いとき、表示中のタブを見える位置へ
+    if (on) { const br = bar.getBoundingClientRect(), r = on.getBoundingClientRect(); if (r.left < br.left || r.right > br.right) bar.scrollLeft += r.left - br.left - (br.width - r.width) / 2; }
     tickTimer();
   }
   // ---------- STUCK（詰まった） ----------
@@ -1179,7 +1205,9 @@
       case 'ptab-x': dropParallel(b.dataset.id); renderDoing(); break;
       case 'par-add': parAddSheet(); break;
       case 'par-pick': closeSheet(); if (addParallel(task(b.dataset.id))) { renderDoing(); FX.haptic(10); } break;
-      case 'doing-back': { if (t) CV.leave(t); pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today'); break; }
+      case 'doing-back': parkRun(); break;
+      case 'doing-stop': stopRun(); break;
+      case 'resume': resumeDoing(); break;
       case 'reset': startReset(S.lastGame || 'smash'); break;
       case 'wake': wakeStart(); break;
       case 'stuck': stuckSheet(); break;

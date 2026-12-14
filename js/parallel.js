@@ -13,5 +13,5 @@
     const i = ids.indexOf(shown), prev = ids.slice(0, Math.max(0, i)).reverse().find((id) => keep.includes(id));
     return { ids: keep, id: prev || keep[0] };
   }
-  window.Parallel = { split, prune, MAX: 3 };
+  window.Parallel = { split, prune, MAX: 10 };
 })();
