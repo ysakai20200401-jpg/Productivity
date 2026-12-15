@@ -27,6 +27,8 @@
       const w = W(); if (!w || !w.snap) return '';
       return `<div class="wk-tnote">${w.snap.phase === 'break' ? 'リセットタイム' : 'ポモドーロ'}は <b>${mmss(w.snap.left)}</b> で止めてある。仕事に戻ると、ここから再開。</div>`;
     }
+    // GAME のメニュー画面の左上：一覧（または仕事）に戻る
+    const topBar = () => `<div class="bar wk-top"><button class="back" data-wk="ret">← ${retLabel()}</button></div>`;
     function lastGame() { return ctx.S().wakeGame || 'reaction'; }
     function mark(k, v) { const w = W(); if (w) { w[k] = v; ctx.save(); } }
 
@@ -34,19 +36,18 @@
     function open() { stopGame(); ctx.show('wake'); mood('wake'); focusView(); }
     function resume(res) { stopGame(); ctx.show('wake'); mood('wake'); endView(res); }
     function focusView() {
-      paint(`<div class="wk-k">GAME</div>
+      paint(`${topBar()}<div class="wk-k">GAME</div>
         <h2 class="wk-q display">今、どんな状態？</h2>
         <div class="wk-opts wk-two">
           <button class="wk-state st-switch" data-wk="switch"><i>⚡</i><b>頭を切り替えたい</b><small>モヤモヤ・行き詰まり・飽きた</small></button>
           <button class="wk-state st-sleepy" data-wk="sleepy"><i>💤</i><b>眠気がする</b><small>ぼんやり・まぶたが重い</small></button>
         </div>
-        ${timerNote()}
-        <div class="wk-sub"><button data-wk="ret">${retLabel()}</button></div>`);
+        ${timerNote()}`);
     }
     function switchView() {
       mark('state', 'switch');
       const lg = ctx.S().lastGame;
-      paint(`<div class="wk-k">GAME · 切り替え</div><h2 class="wk-q display">どれで切り替える？</h2>
+      paint(`${topBar()}<div class="wk-k">GAME · 切り替え</div><h2 class="wk-q display">どれで切り替える？</h2>
         <div class="wk-opts">
           <button class="wk-opt ${lg !== 'wipe' ? 'cur' : ''}" data-wk="play" data-g="smash"><b>💥 SMASH</b><small>何も考えずに壊す（衝撃・発散）</small></button>
           <button class="wk-opt ${lg === 'wipe' ? 'cur' : ''}" data-wk="play" data-g="wipe"><b>🫧 WIPE</b><small>曇りを拭って晴らす（混乱 → 明快）</small></button>
@@ -66,7 +67,7 @@
       const hint = t && recent >= 2 && !t.wakeHinted;
       if (hint) { t.wakeHinted = true; ctx.save(); }
       const lg = lastGame();
-      paint(`<div class="wk-k">GAME · WAKE UP</div><h2 class="wk-q display">どれで目を覚ます？</h2>
+      paint(`${topBar()}<div class="wk-k">GAME · WAKE UP</div><h2 class="wk-q display">どれで目を覚ます？</h2>
         <div class="wk-opts">
           <button class="wk-opt ${lg === 'reaction' ? 'cur' : ''}" data-wk="g" data-g="reaction"><b>👆 REACTION</b><small>光ったターゲットを押す・30秒</small></button>
           <button class="wk-opt ${lg === 'switch' ? 'cur' : ''}" data-wk="g" data-g="switch"><b>🔀 SWITCH</b><small>形・色・向きを瞬間で見分ける・25秒</small></button>
@@ -106,7 +107,7 @@
       const T = { homerun: '8球・約30秒', chicken: '5回・約20秒', power: '5回・約20秒', bullseye: '5回・約20秒', shot: '5回・約30秒', landing: '5回・約25秒' };
       const IC = { homerun: '⚾', chicken: '🏎', power: '🔨', bullseye: '🎯', shot: '⛳', landing: '🦘' };
       const seg = (k, v, label) => `<button class="${cf[k] === v ? 'on' : ''}" data-wk="acfg" data-k="${k}" data-v="${v}">${label}</button>`;
-      paint(`<div class="wk-k">GAME CENTER · ARCADE</div><h2 class="wk-q display">ONE MORE ROUND.</h2>
+      paint(`${topBar()}<div class="wk-k">GAME CENTER · ARCADE</div><h2 class="wk-q display">ONE MORE ROUND.</h2>
         <div class="wk-opts">${A.ids.map((id) => { const G = A.GAMES[id]; return `<button class="wk-opt ${lg === id ? 'cur' : ''}" data-wk="g" data-g="${id}"><b>${IC[id]} ${G.name}</b><small>${G.ins} ${G.line}・${T[id]}・${id === 'landing' && cf.twoTap ? '2タップ' : id === 'chicken' && cf.chickenMode === 'charge' ? '長押し' : G.input}</small></button>`; }).join('')}
           <button class="wk-opt" data-wk="g" data-g="mix" ${learned.length >= 3 ? '' : 'disabled'}><b>🎲 QUICK MIX</b><small>${learned.length >= 3 ? `遊んだことのある ${learned.length}種から、1ラウンドずつ切り替え・最大45秒` : `3種類以上遊ぶと使える（いま ${learned.length}種）`}</small></button>
         </div>
