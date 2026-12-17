@@ -231,7 +231,7 @@
         const subChip = ks.length ? `<span class="kind sub ${ripe ? 'ripe' : ''}">${ripe ? '本体を壊せ' : `サブ ${ks.length - ok.length}/${ks.length}`}</span>` : '';
         const adding = subOpenFor === t.id;
         const subs = ok.length || adding ? `<ul class="subs">${ok.map((k) => `<li class="card sub ${fresh.has(k.id) ? '' : 'nofx'}" data-id="${k.id}" tabindex="0" style="--r:${(k.r / 2).toFixed(2)}deg">
-            <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span>${nameCell(k)}${editBtn(k)}</div></li>`).join('')}
+            <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span>${nameCell(k, k.tags && k.tags.length ? `<span class="tgs">${tagChips(k)}</span>` : '')}${editBtn(k)}</div></li>`).join('')}
             ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"><button class="linkbtn" data-act="sub-builder" data-id="${t.id}">ゴールから考える</button></li>` : ''}</ul>` : '';
         return `<li class="group" data-gid="${t.id}"><div class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''} ${ripe ? 'ripe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
           ${isNext ? '<span class="tag">NEXT</span>' : ''}
@@ -337,13 +337,13 @@
     const row = (t) => {
       const ks = openKids(t.id), shown = Stk.open.has(t.id) || Stk.subFor === t.id;
       const tog = ks.length ? `<button class="stog" data-act="stk-tog" data-id="${t.id}" aria-expanded="${shown}" title="サブタスクを${shown ? '隠す' : '表示'}">${shown ? '▾' : '▸'}<small>${ks.length}</small></button>` : '<span class="stog-sp"></span>';
-      const subs = shown ? `<div class="ssubs">${ks.map((k) => `<div class="ssub"><span class="dot">・</span>${name(k, 'sub', `<span class="t">${esc(k.text)}</span>`)}${editBtn(k)}</div>`).join('')}
+      const subs = shown ? `<div class="ssubs">${ks.map((k) => `<div class="ssub"><span class="dot">・</span>${name(k, 'sub', `<button class="t tbtn" data-act="stk-subopen" data-id="${k.id}" title="タグをつける">${esc(k.text)}${k.tags && k.tags.length ? `<span class="tgs">${tagChips(k)}</span>` : ''}</button>`)}${editBtn(k)}</div>`).join('')}
         ${Stk.subFor === t.id ? `<div class="ssub"><span class="dot">＋</span><input class="stk-subin" id="stkSubIn" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"></div>` : ''}</div>` : '';
       return `<div class="sgrp" data-id="${t.id}"><div class="srow"><span class="grip sgrip" data-sgrip title="ドラッグで並び替え">⠿</span>${tog}${name(t, '', `<button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>`)}
         ${editBtn(t)}<button class="sbtn" data-act="stk-sub" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button>
         <button class="today-btn" data-act="to-day" data-d="${tab}" data-id="${t.id}" data-from="stock">${DAYNAME[tab]}へ</button></div>${subs}</div>`;
     };
-    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、⠿で並び替え、✎で名前を直す、＋でサブタスク、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
+    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け（サブタスクも）、⠿で並び替え、✎で名前を直す、＋でサブタスク、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
       <div class="stock-add"><input id="stockIn" maxlength="80" placeholder="いつかやることを書く（Enterで追加）" enterkeyhint="done" autocomplete="off"></div>
       <div class="stock-list">${stk.length ? stk.map(row).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
       <button class="btn small" style="margin-top:16px" data-act="sheet-close">閉じる</button>`);
@@ -413,6 +413,12 @@
     t.stock = false; t.date = addDays(today(), off); t.round = 1; t.ord = Date.now();
     kids(t.id).forEach((k) => { k.date = t.date; k.round = 1; });
     if (day().nextId === t.id) day().nextId = null;
+  }
+  // ストックのサブタスク：タグをつける
+  function stockSubSheet(k) {
+    const p = task(k.parent);
+    sheet(`<button class="linkbtn" data-act="stock" style="margin:-6px 0 8px">‹ ストック一覧</button>${p ? `<div class="parentof">「${esc(p.text)}」のサブタスク</div>` : ''}<h2>${esc(k.text)}</h2><p class="sub">タグをつけておくと、やるものを選びやすい。</p>
+      ${tagRow(k)}`);
   }
   function stockSheet(t) {
     sheet(`<button class="linkbtn" data-act="stock" style="margin:-6px 0 8px">‹ ストック一覧</button><h2>${esc(t.text)}</h2><p class="sub">タグをつけておくと、やるものを選びやすい。</p>
@@ -841,7 +847,7 @@
       <div class="label">${t.parent ? 'MISSION' : t.type === 'thinking' ? 'THINKING STAGE' : 'STAGE'}</div>
       ${t.parent && task(t.parent) ? `<div class="parentof">「${esc(task(t.parent).text)}」のサブタスク</div>` : ''}
       <h2 class="display">${esc(t.text)}</h2>
-      ${t.parent ? '' : tagRow(t)}
+      ${tagRow(t)}
       ${IG && IG.eventLine('start') ? `<div class="ign-line">${esc(IG.eventLine('start'))}</div>` : ''}
       <div class="main">${main}</div>
       <div class="ends">
@@ -1296,6 +1302,7 @@
         toast(`「${tk.text.slice(0, 14)}」を今日に入れた`); break;
       }
       case 'stock-open': { const tk = task(b.dataset.id); if (tk) stockSheet(tk); break; }
+      case 'stk-subopen': { const tk = task(b.dataset.id); if (tk) stockSubSheet(tk); break; }
       case 'stk-tog': { const id = b.dataset.id; if (Stk.open.has(id)) { Stk.open.delete(id); if (Stk.subFor === id) Stk.subFor = null; } else Stk.open.add(id); stockModal(); break; }
       case 'stk-sub': stkSaveEdit(); Stk.edit = null; Stk.subFor = b.dataset.id; Stk.open.add(b.dataset.id); stockModal(); break;
       case 'stk-edit': stkSaveEdit(); Stk.edit = b.dataset.id; Stk.subFor = null; stockModal(); break;
