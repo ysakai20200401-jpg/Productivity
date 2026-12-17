@@ -1415,13 +1415,15 @@
     }
     if (fromDoing) pauseRun(); // 作業時間に WAKE UP の時間を足さない
     closeSheet();
-    S.wake = { id: uid(), taskId: t ? t.id : null, from: fromDoing ? 'doing' : fromList ? 'list' : 'entry', snap, at: Date.now(), mode: null, game: null };
+    S.wake = { id: uid(), taskId: t ? t.id : null, from: fromDoing ? 'doing' : fromList ? 'list' : 'entry', snap, at: Date.now(), mode: null, game: null, act: 0, beat: Date.now() };
     save(); FX.haptic(10);
     WK.open();
   }
+  // GAME で過ごした時間は、画面に出ていた間だけ数える（放置・アプリを閉じていた時間は除く。WakeTime）
   function wakeLog(w, how) {
-    (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end: Date.now(), state: w.state || null, mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
-    logTime(w.mode === 'rest' || w.mode === 'calm' ? 'rest' : w.mode === 'body' ? 'move' : 'game', w.at, Date.now(), { game: w.game, mode: w.mode, taskId: w.taskId });
+    const end = w.at + WakeTime.spent(w, Date.now());
+    (S.wakeLog ||= []).push({ id: w.id, taskId: w.taskId, at: w.at, end, state: w.state || null, mode: w.mode, game: w.game, endReason: w.endReason || how, after: w.after || null });
+    logTime(w.mode === 'rest' || w.mode === 'calm' ? 'rest' : w.mode === 'body' ? 'move' : 'game', w.at, end, { game: w.game, mode: w.mode, taskId: w.taskId });
     if (S.wakeLog.length > 200) S.wakeLog = S.wakeLog.slice(-200);
   }
   function wakeReturn() {
@@ -1449,6 +1451,13 @@
     if (run && w && run.id === w.taskId) { pauseRun(); clearInterval(timerIv); run = null; }
     show('today');
   }
+  // 心拍：GAME（とそこから開く SMASH / WIPE）が見えている間だけ、数秒ごとに時間を積み上げる
+  function wakeBeat() {
+    if (!S.wake || document.visibilityState !== 'visible' || (curScreen !== 'wake' && curScreen !== 'game')) return;
+    WakeTime.beat(S.wake, Date.now()); saveLocal();
+  }
+  setInterval(wakeBeat, 5000);
+  document.addEventListener('visibilitychange', wakeBeat);
   WK = WakeEngine({ esc, save, S: () => S, task: (id) => task(id), show: (n) => show(n), ret: wakeReturn, leave: wakeLeave, play: wakePlay,
     info(id) {
       const t = task(id); if (!t) return null;
