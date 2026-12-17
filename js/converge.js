@@ -137,7 +137,7 @@
         <div class="trow"><div class="timer" id="timer"></div></div>${ctx.tabs ? ctx.tabs() : ''}
         <div class="focus ${m}">${body.html}</div>`;
       const moya = body.aux == null ? `<div class="moya"><div class="moya-box"><button class="moya-btn" data-moya aria-expanded="false"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 15c-2-4 2-8 6-6 0-5 7-7 10-3 3-3 9-1 9 3 4-1 7 3 5 6-1 3-5 4-7 2-2 3-7 3-9 0-3 3-8 2-9-1-2 1-4 1-5-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 13c2-2 4 2 6 0s4 2 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>モヤモヤ</span></button><div class="moya-menu">${defaultAux(R, m)}</div></div></div>` : '';
-      $('dockInner').innerHTML = `<div class="fdock">${moya}${body.primary || ''}<button class="btn quiet small stop-btn" data-act="doing-stop" title="タイマーをリセットして一覧に戻る">停止</button>${body.aux != null ? `<div class="aux">${body.aux}</div>` : ''}</div>`;
+      $('dockInner').innerHTML = `<div class="fdock">${moya}${body.primary || ''}<div class="dock-ctl">${ctx.pauseBtn ? ctx.pauseBtn() : ''}<button class="btn quiet small stop-btn" data-act="doing-stop" title="タイマーをリセットして一覧に戻る">停止</button></div>${body.aux != null ? `<div class="aux">${body.aux}</div>` : ''}</div>`;
     }
     document.addEventListener('click', (e) => { // モヤモヤ：押すと 詰まった / メモする / 考える が開く
       const b = e.target.closest('[data-moya]'), box = document.querySelector('.moya');

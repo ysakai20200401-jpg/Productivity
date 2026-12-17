@@ -845,7 +845,7 @@
   let timerIv = 0;
   function openDoing(t, five) {
     if (!t.startedAt) t.startedAt = Date.now();
-    pauseRun(); // 動いている run を置き換える前に、ここまでの時間を記録
+    awayEnd(); pauseRun(); // 動いている run を置き換える前に、ここまでの時間を記録
     run = { ids: [t.id], id: t.id, seg: Date.now(), pomo: null };
     pomoStart('work', five ? 5 * MIN : WORK, five ? 'まず5分' : '集中');
     if (five) run.pomo.then20 = true;
@@ -866,6 +866,22 @@
     run.seg = null; save();
   }
   function resumeRun() { if (run && !run.seg) run.seg = Date.now(); }
+  // ---------- 一時停止（別件）：作業タイマーを止め、止めている間は「別件」として記録 ----------
+  function awayStart() {
+    if (!run || run.away || !run.pomo || run.pomo.phase !== 'work') return;
+    pauseRun(); pomoHold(); run.away = Date.now(); save(); renderDoing(); FX.sound.tick(); FX.haptic(8);
+  }
+  // resume=true なら作業タイマーを続きから動かす。false は別件を締めるだけ（一覧へ・停止・完了など）
+  function awayEnd(resume) {
+    if (!run || !run.away) return;
+    logTime('other', run.away, Date.now(), { label: '別件', taskId: run.id });
+    run.away = null;
+    if (resume) { pomoGo(); resumeRun(); }
+    save();
+  }
+  const pauseBtn = () => (!run || !run.pomo || (run.pomo.phase !== 'work' && !run.away) ? ''
+    : run.away ? '<button class="btn small pause-btn on" data-act="doing-resume" title="別件を終えて、作業タイマーを続きから動かす">▶ 再開</button>'
+      : '<button class="btn quiet small pause-btn" data-act="doing-pause" title="タイマーを止める。止めている間は「別件」として記録">一時停止</button>');
   // ---------- 並行タスク：タイマーは1つ、表示中のタスクを切り替えて行き来する ----------
   const runIds = () => (run ? run.ids : []);
   function addParallel(t) {
@@ -891,7 +907,7 @@
   // 一覧へ：タイマーを止めて一覧に戻る。run は残し、一覧右下の「再開」で続きから
   function parkRun() {
     const t = curTask(); if (t) CV.leave(t);
-    pauseRun(); const p = run && run.pomo; if (p && p.left == null) p.left = Math.max(0, p.end - Date.now());
+    awayEnd(); pauseRun(); const p = run && run.pomo; if (p && p.left == null) p.left = Math.max(0, p.end - Date.now());
     clearInterval(timerIv); closeSheet(); show('today');
   }
   function resumeDoing() {
@@ -901,7 +917,7 @@
   // 停止：タイマーをリセットして一覧へ（ここまでの作業時間は記録済み）
   function stopRun() {
     const t = curTask(); if (t) CV.leave(t);
-    pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today');
+    awayEnd(); pauseRun(); clearInterval(timerIv); run = null; closeSheet(); show('today');
   }
   function renderResume() {
     let r = null; try { r = run; } catch (e) { return; } // 起動直後（run 宣言前）
@@ -957,7 +973,7 @@
     el.className = `timer pomo ph-${p.phase}${p.left != null ? ' held' : ''}`;
     el.querySelector('.gauge').style.strokeDashoffset = RING * (1 - left / p.total);
     el.querySelector('.tm b').textContent = fmt(left + 999);
-    el.querySelector('.tm small').textContent = p.left != null ? '一時停止' : p.label;
+    el.querySelector('.tm small').textContent = run.away ? `別件 ${fmt(Date.now() - run.away)}` : p.left != null ? '一時停止' : p.label;
   }
 
   // 並行中に別の経路で終わったタスクは外す
@@ -967,7 +983,7 @@
     if (!run || run.ids.every(liveTask)) return;
     const going = !!run.seg; pauseRun();
     const r = Parallel.prune(run.ids, run.id, liveTask);
-    if (!r.ids.length) { clearInterval(timerIv); run = null; if (curScreen === 'doing') show('today'); return; }
+    if (!r.ids.length) { awayEnd(); clearInterval(timerIv); run = null; if (curScreen === 'doing') show('today'); return; }
     run.ids = r.ids; run.id = r.id; if (going) resumeRun(); save();
     return true;
   }
@@ -1007,7 +1023,7 @@
   function finishFromDoing() {
     const t = curTask(); if (!t) return;
     const id = t.id, rest = runIds().length > 1;
-    if (rest) { CV.leave(t); dropParallel(id); } else { pauseRun(); clearInterval(timerIv); run = null; } // 並行中ならタイマーは止めない
+    if (rest) { CV.leave(t); dropParallel(id); } else { awayEnd(); pauseRun(); clearInterval(timerIv); run = null; } // 並行中ならタイマーは止めない
     closeSheet();
     show('today');
     setTimeout(() => {
@@ -1296,9 +1312,11 @@
       case 'par-pick': closeSheet(); if (addParallel(task(b.dataset.id))) { renderDoing(); FX.haptic(10); } break;
       case 'doing-back': parkRun(); break;
       case 'doing-stop': stopRun(); break;
+      case 'doing-pause': awayStart(); break;
+      case 'doing-resume': awayEnd(true); renderDoing(); FX.sound.whoosh(); FX.haptic(8); break;
       case 'resume': resumeDoing(); break;
       case 'reset': startReset(S.lastGame || 'smash'); break;
-      case 'wake': wakeStart(); break;
+      case 'wake': awayEnd(true); wakeStart(); break; // 別件を締めて、GAME の時間へ
       case 'stuck': stuckSheet(); break;
       case 'st-reset': case 'reset-menu': resetMenu(); break;
       case 'nudge-x': nudge = false; render(); break;
@@ -1458,7 +1476,7 @@
     IG = IgniteEngine({ S: () => S, saveLocal, sheet, closeSheet, toast, esc, reopenSettings: () => settingsSheet() });
     IG.mount($('ign'));
   }
-  CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(), tabs: () => tabsHtml(), parBtn: () => parBtn(),
+  CV = ConvergeEngine({ esc, uid, sheet, closeSheet, toast, save, saveLocal, curTask: () => curTask(), tabs: () => tabsHtml(), parBtn: () => parBtn(), pauseBtn: () => pauseBtn(),
     refresh: () => { if (curScreen === 'doing' && curTask()) renderDoing(); },
     kids: (id) => kids(id), task: (id) => task(id), show: (n) => show(n),
     addKid(R, o) {

@@ -1,5 +1,5 @@
 /* DASHBOARD：その日の生産性をまとめる（作業時間・ゲーム・休憩・壊した数・7日間の推移）
-   記録は S.log の kind:'time'（app.js の logTime）と done / drop。色は作業=オレンジ / ゲーム=ティール / 休憩・身体=ブルー（色覚チェック済み） */
+   記録は S.log の kind:'time'（app.js の logTime）と done / drop。色は作業=オレンジ / ゲーム=ティール / 休憩・身体=ブルー（色覚チェック済み）/ 別件（作業画面の一時停止）=グレー */
 function DashEngine(ctx) {
   const $ = (id) => document.getElementById(id);
   const { esc } = ctx;
@@ -7,8 +7,9 @@ function DashEngine(ctx) {
     { k: 'work', name: '作業', c: '#ff5a1f' },
     { k: 'game', name: 'ゲーム', c: '#2fb396' },
     { k: 'rest', name: '休憩・身体', c: '#7c8cff' },
+    { k: 'other', name: '別件', c: '#a39d90' },
   ];
-  const catOf = (l) => (l.what === 'work' ? 'work' : l.what === 'game' ? 'game' : 'rest');
+  const catOf = (l) => (l.what === 'work' ? 'work' : l.what === 'game' ? 'game' : l.what === 'other' ? 'other' : 'rest');
   const GNAME = { smash: 'SMASH', wipe: 'WIPE', reaction: 'REACTION', brain: 'BRAIN IGNITION', switch: 'SWITCH', rhythm: 'RHYTHM RUSH', trace: 'TRACE', mix: 'QUICK MIX',
     homerun: 'HOME RUN', chicken: 'CHICKEN DASH', power: 'POWER SMASH', bullseye: 'BULLSEYE', shot: 'PERFECT SHOT', landing: 'PERFECT LANDING', rush: 'FULL RUSH', mindful: 'MINDFUL 1分' };
   const MIN = 60000;
@@ -29,7 +30,7 @@ function DashEngine(ctx) {
     const done = S.log.filter((l) => l.date === date && l.kind === 'done' && !l.sub).length;
     const subs = S.log.filter((l) => l.date === date && l.kind === 'done' && l.sub).length;
     const drop = S.log.filter((l) => l.date === date && l.kind === 'drop' && !l.sub).length;
-    const w = sum(T, 'work'), g = sum(T, 'game'), r = sum(T, 'rest');
+    const w = sum(T, 'work'), g = sum(T, 'game'), r = sum(T, 'rest'), o = sum(T, 'other');
     const d = new Date(); d.setDate(d.getDate() - off);
     const label = off === 0 ? '今日' : off === 1 ? '昨日' : `${d.getMonth() + 1}/${d.getDate()}`;
     const anyEver = S.log.some((l) => l.kind === 'time');
@@ -43,6 +44,7 @@ function DashEngine(ctx) {
         ${tile('作業時間', dur(w), CAT[0].c, `${T.filter((l) => l.what === 'work').length}回 集中`)}
         ${tile('ゲーム', dur(g), CAT[1].c, `${T.filter((l) => catOf(l) === 'game').length}回 切り替え`)}
         ${tile('休憩・身体', dur(r), CAT[2].c, '')}
+        ${tile('別件', dur(o), CAT[3].c, o ? `${T.filter((l) => catOf(l) === 'other').length}回 一時停止` : '')}
         ${tile('壊した', `${done}<small>件</small>`, '', [subs ? `ミッション ${subs}` : '', drop ? `手放した ${drop}` : ''].filter(Boolean).join(' · '))}
       </div>
       ${T.length ? `${timeline(T)}${taskBars(T)}${gameBars(T)}` : `<div class="db-empty">${anyEver || off ? 'この日の時間の記録はまだない。' : '時間の記録はここから始まる。<br>タスクを「はじめる」と作業時間、GAME で遊ぶとゲーム時間がたまっていく。'}</div>`}
@@ -64,7 +66,7 @@ function DashEngine(ctx) {
       <div class="db-tl">${T.map((l) => { const c = CAT.find((x) => x.k === catOf(l)); return `<i class="seg" style="left:${pct(l.at)}%;width:max(3px, calc(${pct(l.end) - pct(l.at)}% - 2px));background:${c.c}" data-tip="${esc(`${hm(l.at)}–${hm(l.end)} · ${c.name} ${durT(l.end - l.at)}${what(l) ? ' · ' + what(l) : ''}`)}"></i>`; }).join('')}</div>
       <div class="db-ticks">${ticks.map((t, i) => (i % step ? '' : `<span style="left:${pct(t)}%">${new Date(t).getHours()}時</span>`)).join('')}</div></section>`;
   }
-  const what = (l) => (l.what === 'work' ? l.text || '' : l.what === 'game' ? GNAME[l.game] || 'GAME' : l.label || (l.game === 'mindful' ? 'MINDFUL 1分' : l.what === 'move' ? 'BODY BOOST' : '休憩'));
+  const what = (l) => (l.what === 'work' ? l.text || '' : l.what === 'other' ? '一時停止中' : l.what === 'game' ? GNAME[l.game] || 'GAME' : l.label || (l.game === 'mindful' ? 'MINDFUL 1分' : l.what === 'move' ? 'BODY BOOST' : '休憩'));
 
   // 横棒：タスク別の作業時間 / ゲーム別の時間（1系列なので凡例なし、値は棒の右に）
   function bars(title, rows, color, note) {
