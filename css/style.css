@@ -444,6 +444,12 @@ body.desktop-app #entry .close { top: 40px; }
   background: transparent; color: #a39b8b; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer;
 }
 .card .subbtn:hover, .card .subbtn:focus-visible { background: rgba(0, 0, 0, .07); color: #222; outline: none; }
+.card .editbtn { font-size: 16px; font-weight: 400; margin-right: -4px; }
+.card.sub .editbtn { width: 28px; height: 28px; margin: -4px -6px -4px 0; font-size: 14px; }
+.card .edit-in {
+  width: 100%; min-width: 0; font: inherit; color: inherit; background: rgba(255, 255, 255, .55);
+  border: 0; border-bottom: 2px solid var(--accent); border-radius: 4px 4px 0 0; padding: 2px 6px; outline: none;
+}
 .card .kind.sub { background: #2a2620; color: #e8dcc0; }
 .card .kind.sub.ripe { background: var(--accent); color: #111; }
 .card.ripe { box-shadow: 0 5px 0 #b9b2a3, 0 0 0 2px var(--accent2), 0 10px 30px rgba(255, 210, 63, .25); }

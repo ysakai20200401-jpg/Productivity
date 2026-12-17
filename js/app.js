@@ -128,6 +128,7 @@
   const list = $('list');
   let fresh = new Set();
   let subOpenFor = null; // サブタスク入力欄を開いている親
+  let editFor = null; // タスク名を編集中のタスク
   let tab = 0; // 0=今日 1=明日 2=明後日。ストックはモーダルで開く
   const dayTasks = (off) => S.tasks.filter((t) => !t.parent && !t.stock && t.status === 'open' && t.date === addDays(today(), off)).sort(byOrd);
   const DAYNAME = ['今日', '明日', '明後日'];
@@ -192,6 +193,11 @@
     if (!open.length) {
       list.innerHTML = rt.length ? '' : '<li class="empty">まだ何もない。殴り書きしよう。</li>';
     } else {
+      const prevEdit = $('editInput'), editVal = prevEdit && prevEdit.dataset.id === editFor ? prevEdit.value : null, editFocused = !!prevEdit && document.activeElement === prevEdit;
+      const nameCell = (x, extra) => (editFor === x.id
+        ? `<span class="txt"><input class="edit-in" id="editInput" data-id="${x.id}" maxlength="80" enterkeyhint="done" autocomplete="off" aria-label="タスク名" value="${esc(editVal ?? x.text)}"></span>`
+        : `<span class="txt">${esc(x.text)}${extra || ''}</span>`);
+      const editBtn = (x) => (editFor === x.id ? '' : `<button class="subbtn editbtn" data-act="edit-open" data-id="${x.id}" title="タスク名を編集" aria-label="タスク名を編集">✎</button>`);
       list.innerHTML = open.map((t, i) => {
         const isNext = next && t.id === next.id;
         const kind = t.type === 'thinking'
@@ -202,19 +208,22 @@
         const subChip = ks.length ? `<span class="kind sub ${ripe ? 'ripe' : ''}">${ripe ? '本体を壊せ' : `サブ ${ks.length - ok.length}/${ks.length}`}</span>` : '';
         const adding = subOpenFor === t.id;
         const subs = ok.length || adding ? `<ul class="subs">${ok.map((k) => `<li class="card sub ${fresh.has(k.id) ? '' : 'nofx'}" data-id="${k.id}" tabindex="0" style="--r:${(k.r / 2).toFixed(2)}deg">
-            <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="txt">${esc(k.text)}</span></div></li>`).join('')}
+            <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span>${nameCell(k)}${editBtn(k)}</div></li>`).join('')}
             ${adding ? `<li class="subadd"><input id="subInput" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"><button class="linkbtn" data-act="sub-builder" data-id="${t.id}">ゴールから考える</button></li>` : ''}</ul>` : '';
         return `<li class="group" data-gid="${t.id}"><div class="card ${fresh.has(t.id) ? '' : 'nofx'} ${isNext ? 'is-next breathe' : ''} ${ripe ? 'ripe' : ''}" data-id="${t.id}" tabindex="0" style="--r:${t.r}deg">
           ${isNext ? '<span class="tag">NEXT</span>' : ''}
-          <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span><span class="txt">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</span>${kind}${subChip}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
+          <div class="row"><span class="grip" data-grip title="ドラッグで並び替え">⠿</span><span class="num">${i + 1}</span>${nameCell(t, t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : '')}${kind}${subChip}${editBtn(t)}<button class="subbtn" data-act="sub-open" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button></div>
         </div>${subs}</li>`;
       }).join('');
       list.querySelectorAll('.card').forEach((li) => attachPress(li, task(li.dataset.id)));
       list.querySelectorAll('[data-grip]').forEach((h) => h.addEventListener('pointerdown', gripDown));
       const si = $('subInput');
       if (si) bindSubInput(si);
+      const ei = $('editInput');
+      if (ei) bindEditInput(ei, editFocused);
     }
     if (!open.some((t) => t.id === subOpenFor)) subOpenFor = null;
+    if (editFor && !(task(editFor) && task(editFor).status === 'open' && $('editInput'))) editFor = null;
     fresh.clear();
 
     // ラウンド終了後
@@ -524,6 +533,34 @@
   }
 
   // ---------- サブタスク ----------
+  // ---------- タスク名の編集（✎）：Enter / 欄の外で確定、Esc で取り消し ----------
+  function saveEditValue() {
+    const ei = $('editInput'), t = task(editFor);
+    if (!ei || !t) return;
+    const v = ei.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (v && v !== t.text) { t.text = v; save(); FX.sound.tick(); }
+  }
+  function openEdit(id) {
+    if (editFor && editFor !== id) saveEditValue(); // 別のタスクの ✎ を押したら、編集中だったほうを確定
+    editFor = id; subOpenFor = null; render();
+    const ei = $('editInput'); if (ei) { ei.focus(); ei.setSelectionRange(ei.value.length, ei.value.length); }
+  }
+  function closeEdit(commit) {
+    if (commit) saveEditValue();
+    editFor = null; render();
+  }
+  function bindEditInput(ei, refocus) {
+    if (refocus) { ei.focus(); ei.setSelectionRange(ei.value.length, ei.value.length); }
+    ei.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeEdit(false); }
+      else if (e.key === 'Enter') { e.preventDefault(); closeEdit(true); }
+    });
+    ei.addEventListener('blur', () => setTimeout(() => {
+      if (!editFor || document.activeElement === $('editInput')) return; // 再描画で付け直しただけ
+      closeEdit(true);
+    }, 150));
+  }
   function openSubInput(id) { subOpenFor = id; render(); const si = $('subInput'); if (si) { si.focus(); si.scrollIntoView({ block: 'nearest' }); } }
   function bindSubInput(si) {
     si.addEventListener('keydown', (e) => {
@@ -1139,7 +1176,8 @@
         day().nextId = open[(i + 1) % open.length].id; save(); render(); FX.sound.tick(); break;
       }
       case 'carry': { const tk = task(b.dataset.id); tk.date = today(); tk.round = day().round; openKids(tk.id).forEach((k) => { k.date = tk.date; k.round = tk.round; }); fresh.add(tk.id); save(); render(); FX.sound.add(); break; }
-      case 'sub-open': openSubInput(b.dataset.id); break;
+      case 'sub-open': editFor = null; openSubInput(b.dataset.id); break;
+      case 'edit-open': openEdit(b.dataset.id); break;
       case 'tab': tab = +b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
       case 'stock': stockModal(); break;
       case 'dash': DB.open(); break;
