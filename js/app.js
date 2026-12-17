@@ -138,7 +138,30 @@
   const allTags = () => [...PRESET_TAGS, ...(S.customTags || []).filter((x) => !PRESET_TAGS.includes(x))];
   const tagCls = (g) => ({ 簡単そう: 'easy', 楽しそう: 'fun', 重そう: 'heavy', 急ぎ: 'rush' }[g] || 'etc');
   const tagChips = (t) => (t.tags || []).map((g) => `<span class="tg tg-${tagCls(g)}">${esc(g)}</span>`).join('');
-  const tagRow = (t) => `<div class="tagrow" id="tagRow" data-id="${t.id}">${allTags().map((g) => `<button class="tg tg-${tagCls(g)} ${(t.tags || []).includes(g) ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button class="tg tg-add" data-act="tag-new" data-id="${t.id}">＋ タグ</button></div>`;
+  const customTags = () => (S.customTags || []).filter((x) => !PRESET_TAGS.includes(x));
+  // タグの行。「編集」で自分で足したタグの名前変更（タップ）・削除（×）ができる。最初からある4つは固定
+  let tagManage = false;
+  const tagRow = (t) => {
+    if (tagManage && !customTags().length) tagManage = false;
+    const chips = tagManage
+      ? PRESET_TAGS.map((g) => `<span class="tg tg-${tagCls(g)} tg-fixed" title="最初からあるタグは変えられない">${esc(g)}</span>`).join('')
+        + customTags().map((g) => `<span class="tg tg-etc tg-m"><button data-act="tag-ren" data-id="${t.id}" data-g="${esc(g)}" title="名前を変える">${esc(g)} ✎</button><button class="x" data-act="tag-del" data-id="${t.id}" data-g="${esc(g)}" title="タグを削除" aria-label="${esc(g)} を削除">×</button></span>`).join('')
+        + `<button class="tg tg-add tg-done" data-act="tag-manage" data-id="${t.id}">完了</button>`
+      : allTags().map((g) => `<button class="tg tg-${tagCls(g)} ${(t.tags || []).includes(g) ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-g="${esc(g)}">${esc(g)}</button>`).join('')
+        + `<button class="tg tg-add" data-act="tag-new" data-id="${t.id}">＋ タグ</button>`
+        + (customTags().length ? `<button class="tg tg-add tg-edit" data-act="tag-manage" data-id="${t.id}" title="自分で足したタグの名前変更・削除">編集</button>` : '');
+    return `<div class="tagrow${tagManage ? ' managing' : ''}" id="tagRow" data-id="${t.id}">${chips}</div>`;
+  };
+  // 自分で足したタグを、すべてのタスクで一緒に変える（to が null なら削除）
+  function renameTag(from, to) {
+    S.customTags = (S.customTags || []).flatMap((x) => (x !== from ? [x] : to && !allTags().includes(to) ? [to] : []));
+    S.tasks.forEach((x) => {
+      if (!(x.tags || []).includes(from)) return;
+      const ts = x.tags.flatMap((g) => (g === from ? (to ? [to] : []) : [g]));
+      x.tags = ts.filter((g, i) => ts.indexOf(g) === i);
+    });
+    save(); render();
+  }
   function refreshTagRow(t) { const r = $('tagRow'); if (r) r.outerHTML = tagRow(t); }
   let IG = null; // IGNITION ENGINE（応援・名言）
   let CV = null; // CONVERGE ENGINE（思考タスク）
@@ -316,11 +339,11 @@
       const tog = ks.length ? `<button class="stog" data-act="stk-tog" data-id="${t.id}" aria-expanded="${shown}" title="サブタスクを${shown ? '隠す' : '表示'}">${shown ? '▾' : '▸'}<small>${ks.length}</small></button>` : '<span class="stog-sp"></span>';
       const subs = shown ? `<div class="ssubs">${ks.map((k) => `<div class="ssub"><span class="dot">・</span>${name(k, 'sub', `<span class="t">${esc(k.text)}</span>`)}${editBtn(k)}</div>`).join('')}
         ${Stk.subFor === t.id ? `<div class="ssub"><span class="dot">＋</span><input class="stk-subin" id="stkSubIn" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"></div>` : ''}</div>` : '';
-      return `<div class="sgrp"><div class="srow">${tog}${name(t, '', `<button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>`)}
+      return `<div class="sgrp" data-id="${t.id}"><div class="srow"><span class="grip sgrip" data-sgrip title="ドラッグで並び替え">⠿</span>${tog}${name(t, '', `<button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>`)}
         ${editBtn(t)}<button class="sbtn" data-act="stk-sub" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button>
         <button class="today-btn" data-act="to-day" data-d="${tab}" data-id="${t.id}" data-from="stock">${DAYNAME[tab]}へ</button></div>${subs}</div>`;
     };
-    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、✎で名前を直す、＋でサブタスク、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
+    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、⠿で並び替え、✎で名前を直す、＋でサブタスク、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
       <div class="stock-add"><input id="stockIn" maxlength="80" placeholder="いつかやることを書く（Enterで追加）" enterkeyhint="done" autocomplete="off"></div>
       <div class="stock-list">${stk.length ? stk.map(row).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
       <button class="btn small" style="margin-top:16px" data-act="sheet-close">閉じる</button>`);
@@ -331,6 +354,11 @@
       const t = newTask(v.slice(0, 80)); t.stock = true; t.date = null; S.tasks.push(t); save(); render();
       FX.sound.add(); FX.haptic(6); stockModal(true);
     });
+    $('sheetInner').querySelectorAll('[data-sgrip]').forEach((g) => g.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      dragSort(e, g.closest('.sgrp'), '.sgrp', $('sheet'), (ids) => { reorder(ids, false); stockModal(); });
+    }));
     const ed = $('stkEdit');
     if (ed) {
       const id = ed.dataset.id; let done = false; // Enter / Esc で閉じた後の blur（描き直しで欄が消えるとき）は無視
@@ -530,11 +558,14 @@
   function gripDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
-    const h = e.currentTarget, card = h.closest('.card');
+    const card = e.currentTarget.closest('.card');
     if (card.dataset.dying) return;
     const isSub = card.classList.contains('sub');
-    const item = isSub ? card : card.closest('.group'), box = item.parentElement;
-    const sel = isSub ? '.card.sub' : '.group';
+    dragSort(e, isSub ? card : card.closest('.group'), isSub ? '.card.sub' : '.group', null, (ids) => reorder(ids, !isSub));
+  }
+  // つまみで並び替え（一覧・ストック共通）。scroller は端で自動スクロールする要素（null なら画面）
+  function dragSort(e, item, sel, scroller, done) {
+    const h = e.currentTarget, box = item.parentElement;
     const sibs = () => [...box.children].filter((el) => el.matches(sel));
     const before = sibs().map((el) => el.dataset.gid || el.dataset.id).join();
     let startY = e.clientY, lastY = e.clientY, active = true;
@@ -561,8 +592,10 @@
     const edge = () => { // 画面の端では自動でスクロール
       if (!active) return;
       const E = 70; let v = 0;
-      if (lastY < E) v = -(E - lastY) / 4; else if (lastY > innerHeight - E) v = (lastY - (innerHeight - E)) / 4;
-      if (v) { const y0 = scrollY; scrollBy(0, v); startY -= scrollY - y0; update(); }
+      const top = scroller ? scroller.getBoundingClientRect().top : 0, bottom = scroller ? scroller.getBoundingClientRect().bottom : innerHeight;
+      if (lastY < top + E) v = -(top + E - lastY) / 4; else if (lastY > bottom - E) v = (lastY - (bottom - E)) / 4;
+      const sy = () => (scroller ? scroller.scrollTop : scrollY);
+      if (v) { const y0 = sy(); if (scroller) scroller.scrollTop += v; else scrollBy(0, v); startY -= sy() - y0; update(); }
       requestAnimationFrame(edge);
     };
     requestAnimationFrame(edge);
@@ -575,7 +608,7 @@
       item.classList.remove('dragging'); document.body.classList.remove('is-dragging');
       item.style.transform = '';
       const ids = sibs().map((el) => el.dataset.gid || el.dataset.id);
-      if (ids.join() !== before) { reorder(ids, !isSub); FX.haptic(10); }
+      if (ids.join() !== before) { done(ids); FX.haptic(10); }
     };
     addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   }
@@ -792,6 +825,7 @@
   streaks.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="--a:${(i / 28) * 360 + rnd(-5, 5)}deg;top:${50 + rnd(-2, 2)}%"></i>`).join('');
   let entryId = null;
   function openEntry(id) {
+    tagManage = false;
     const t = task(id); if (!t) return; entryId = id;
     if (CV.migrate(t)) save();
     const th = CV.isThink(t) ? t.think : null;
@@ -1163,6 +1197,7 @@
 
   // ================= sheets / toast =================
   function sheet(html) {
+    tagManage = false;
     $('sheetInner').innerHTML = '<div class="grab"></div>' + html;
     $('sheet').classList.remove('hidden'); $('sheetBack').classList.remove('hidden');
     if (IG) IG.setSheet(true);
@@ -1279,15 +1314,55 @@
       }
       case 'tag-new': {
         const r = $('tagRow'); if (!r || r.querySelector('input')) break;
-        b.insertAdjacentHTML('beforebegin', `<input class="tg-in" maxlength="10" placeholder="新しいタグ" enterkeyhint="done">`);
-        const i = r.querySelector('input'); i.focus();
-        const commit = () => {
-          const g = i.value.trim().slice(0, 10), tk = task(b.dataset.id); if (!tk) return;
-          if (g) { if (!allTags().includes(g)) (S.customTags ||= []).push(g); if (!(tk.tags || []).includes(g)) tk.tags = [...(tk.tags || []), g]; save(); }
+        b.insertAdjacentHTML('beforebegin', `<input class="tg-in" maxlength="10" placeholder="新しいタグ" enterkeyhint="done" autocomplete="off">`);
+        const i = r.querySelector('input'), id = b.dataset.id; i.focus();
+        let done = false; // Enter で確定したあと、描き直しで欄が消えるときの blur は無視
+        const commit = (keep) => {
+          if (done) return; done = true;
+          const g = i.value.trim().slice(0, 10), tk = task(id); if (!tk) return;
+          if (keep && g) { if (!allTags().includes(g)) (S.customTags ||= []).push(g); if (!(tk.tags || []).includes(g)) tk.tags = [...(tk.tags || []), g]; save(); render(); FX.sound.tick(); }
           refreshTagRow(tk);
         };
-        i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); i.blur(); } });
-        i.addEventListener('blur', commit, { once: true });
+        // Enter で直接登録する（blur 頼みだと、フォーカスが外れない環境で登録されなかった）
+        i.addEventListener('keydown', (e) => {
+          if (e.isComposing || e.keyCode === 229) return;
+          if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); commit(false); }
+        });
+        i.addEventListener('blur', () => commit(true));
+        break;
+      }
+      case 'tag-manage': { tagManage = !tagManage; const tk = task(b.dataset.id); if (tk) refreshTagRow(tk); break; }
+      case 'tag-del': {
+        const g = b.dataset.g, tk = task(b.dataset.id);
+        const snap = { custom: (S.customTags || []).slice(), tags: S.tasks.filter((x) => (x.tags || []).includes(g)).map((x) => [x.id, x.tags.slice()]) };
+        renameTag(g, null); if (tk) refreshTagRow(tk);
+        toast(`タグ「${g}」を消した${snap.tags.length ? `（${snap.tags.length}件のタスクから外した）` : ''}`, () => {
+          S.customTags = snap.custom; snap.tags.forEach(([id, ts]) => { const x = task(id); if (x) x.tags = ts; }); save(); render();
+          const cur = $('tagRow') && task($('tagRow').dataset.id); if (cur) refreshTagRow(cur);
+        });
+        break;
+      }
+      case 'tag-ren': {
+        const g = b.dataset.g, chip = b.closest('.tg-m'), id = b.dataset.id; if (!chip || chip.querySelector('input')) break;
+        chip.innerHTML = `<input class="tg-in" maxlength="10" value="${esc(g)}" enterkeyhint="done" autocomplete="off" aria-label="タグの名前">`;
+        const i = chip.querySelector('input'); i.focus(); i.select();
+        let done = false;
+        const commit = (keep) => {
+          if (done) return; done = true;
+          const v = i.value.trim().slice(0, 10);
+          if (keep && v && v !== g) {
+            if (allTags().includes(v)) toast(`「${v}」はもうある。まとめた`);
+            renameTag(g, v); FX.sound.tick();
+          }
+          const tk = task(id); if (tk) refreshTagRow(tk);
+        };
+        i.addEventListener('keydown', (e) => {
+          if (e.isComposing || e.keyCode === 229) return;
+          if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); commit(false); }
+        });
+        i.addEventListener('blur', () => commit(true));
         break;
       }
       case 'sub-from-entry': CV.builder(et(), 'list'); break;
