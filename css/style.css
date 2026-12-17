@@ -900,6 +900,23 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none; user-select: n
 .srow .t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.45; }
 .srow .today-btn { background: var(--bg2); color: var(--ink); border: 1px solid #3a3a40; }
 .srow .today-btn:hover { background: var(--accent); color: #111; border-color: var(--accent); }
+.srow .sbtn, .ssub .sbtn { flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.srow .sbtn:hover, .ssub .sbtn:hover, .srow .sbtn:focus-visible, .ssub .sbtn:focus-visible { background: var(--bg2); color: var(--ink); outline: none; }
+.srow .sbtn + .sbtn { margin-left: -8px; }
+.stog { flex-shrink: 0; width: 34px; height: 32px; margin-right: -4px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.stog small { font-size: 11px; }
+.stog:hover { background: var(--bg2); color: var(--ink); }
+.stog-sp { flex-shrink: 0; width: 30px; }
+.sgrp { border-bottom: 1px solid var(--line); }
+.sgrp .srow { border-bottom: 0; }
+.ssubs { display: flex; flex-direction: column; padding: 0 0 10px 40px; margin-top: -4px; }
+.ssub { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; color: color-mix(in srgb, var(--ink) 85%, transparent); }
+.ssub .dot { color: var(--muted); width: 14px; flex-shrink: 0; }
+.ssub .t { flex: 1; min-width: 0; line-height: 1.4; }
+.stk-edit, .stk-subin { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--ink); background: none; border: 0; border-bottom: 2px solid var(--accent); padding: 6px 2px; outline: none; }
+.stk-edit.sub, .stk-subin { font-size: 14px; }
+.stk-subin { border-bottom-color: color-mix(in srgb, var(--accent) 60%, #3a3a40); }
+.stk-subin:focus { border-bottom-color: var(--accent); }
 
 /* ===== 入力欄：一覧の上。虹色がゆっくり回る点線の枠 ===== */
 #addForm { margin: 0 0 16px; }

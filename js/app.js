@@ -303,12 +303,26 @@
         <button class="btn quiet" data-act="stock-del" data-id="${t.id}">消す</button></div>`);
   }
   // ---------- ストック（いつかやる箱）：モーダルで開く ----------
+  // 開いている親（サブタスク表示中）・サブタスク追加中の親・名前を編集中のタスク
+  const Stk = { open: new Set(), subFor: null, edit: null };
   function stockModal(focus) {
     const stk = stockTasks();
-    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
+    const name = (x, cls, inner) => (Stk.edit === x.id
+      ? `<input class="stk-edit ${cls}" id="stkEdit" data-id="${x.id}" maxlength="80" enterkeyhint="done" autocomplete="off" aria-label="名前" value="${esc(x.text)}">`
+      : inner);
+    const editBtn = (x) => (Stk.edit === x.id ? '' : `<button class="sbtn" data-act="stk-edit" data-id="${x.id}" title="名前を編集" aria-label="名前を編集">✎</button>`);
+    const row = (t) => {
+      const ks = openKids(t.id), shown = Stk.open.has(t.id) || Stk.subFor === t.id;
+      const tog = ks.length ? `<button class="stog" data-act="stk-tog" data-id="${t.id}" aria-expanded="${shown}" title="サブタスクを${shown ? '隠す' : '表示'}">${shown ? '▾' : '▸'}<small>${ks.length}</small></button>` : '<span class="stog-sp"></span>';
+      const subs = shown ? `<div class="ssubs">${ks.map((k) => `<div class="ssub"><span class="dot">・</span>${name(k, 'sub', `<span class="t">${esc(k.text)}</span>`)}${editBtn(k)}</div>`).join('')}
+        ${Stk.subFor === t.id ? `<div class="ssub"><span class="dot">＋</span><input class="stk-subin" id="stkSubIn" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="サブタスクを書く（Enterで追加）"></div>` : ''}</div>` : '';
+      return `<div class="sgrp"><div class="srow">${tog}${name(t, '', `<button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>`)}
+        ${editBtn(t)}<button class="sbtn" data-act="stk-sub" data-id="${t.id}" title="サブタスクを追加" aria-label="サブタスクを追加">＋</button>
+        <button class="today-btn" data-act="to-day" data-d="${tab}" data-id="${t.id}" data-from="stock">${DAYNAME[tab]}へ</button></div>${subs}</div>`;
+    };
+    sheet(`<h2>ストック</h2><p class="sub">いつかやること。タップでタグ付け、✎で名前を直す、＋でサブタスク、「${DAYNAME[tab]}へ」で${DAYNAME[tab]}の一覧に入る。</p>
       <div class="stock-add"><input id="stockIn" maxlength="80" placeholder="いつかやることを書く（Enterで追加）" enterkeyhint="done" autocomplete="off"></div>
-      <div class="stock-list">${stk.length ? stk.map((t) => `<div class="srow"><button class="t tbtn" data-act="stock-open" data-id="${t.id}">${esc(t.text)}${t.tags && t.tags.length ? `<span class="tgs">${tagChips(t)}</span>` : ''}</button>
-        <button class="today-btn" data-act="to-day" data-d="${tab}" data-id="${t.id}" data-from="stock">${DAYNAME[tab]}へ</button></div>`).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
+      <div class="stock-list">${stk.length ? stk.map(row).join('') : '<p class="sub" style="margin:8px 0 0">まだ空っぽ。思いついた「いつか」をここに。</p>'}</div>
       <button class="btn small" style="margin-top:16px" data-act="sheet-close">閉じる</button>`);
     const i = $('stockIn');
     i.addEventListener('keydown', (e) => {
@@ -317,7 +331,41 @@
       const t = newTask(v.slice(0, 80)); t.stock = true; t.date = null; S.tasks.push(t); save(); render();
       FX.sound.add(); FX.haptic(6); stockModal(true);
     });
+    const ed = $('stkEdit');
+    if (ed) {
+      const id = ed.dataset.id; let done = false; // Enter / Esc で閉じた後の blur（描き直しで欄が消えるとき）は無視
+      ed.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done = true; Stk.edit = null; stockModal(); }
+        else if (e.key === 'Enter') { e.preventDefault(); done = true; stkSaveEdit(ed); Stk.edit = null; stockModal(); }
+      });
+      // 欄の外へ：値はすぐ保存。ほかのボタンを押した場合はそちらの描画に任せる
+      ed.addEventListener('blur', () => { if (done) return; done = true; stkSaveEdit(ed); setTimeout(() => { if (Stk.edit === id && document.activeElement !== $('stkEdit')) { Stk.edit = null; stockModal(); } }, 200); });
+      ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length);
+    }
+    const si = $('stkSubIn');
+    if (si) {
+      const pid = Stk.subFor;
+      si.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); Stk.subFor = null; stockModal(); return; }
+        if (e.key !== 'Enter') return;
+        e.preventDefault(); const v = si.value.trim(), p = task(pid);
+        if (!v || !p) { Stk.subFor = null; stockModal(); return; }
+        const k = newTask(v.slice(0, 80)); k.parent = p.id; k.date = p.date; k.round = p.round; k.ord = Date.now();
+        S.tasks.push(k); save(); FX.sound.add(); FX.haptic(6); Stk.open.add(pid); stockModal();
+      });
+      si.addEventListener('blur', () => setTimeout(() => {
+        if (Stk.subFor === pid && document.activeElement !== $('stkSubIn') && !$('stkSubIn')?.value.trim()) { Stk.subFor = null; stockModal(); }
+      }, 200));
+      if (!ed) si.focus();
+    }
     if (focus) setTimeout(() => $('stockIn') && $('stockIn').focus(), 30);
+  }
+  function stkSaveEdit(ed = $('stkEdit')) {
+    const t = ed && task(ed.dataset.id); if (!t) return;
+    const v = ed.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (v && v !== t.text) { t.text = v; save(); render(); FX.sound.tick(); }
   }
   function toToday(t) {
     const d = day(), rt = roundTasks();
@@ -1179,7 +1227,7 @@
       case 'sub-open': editFor = null; openSubInput(b.dataset.id); break;
       case 'edit-open': openEdit(b.dataset.id); break;
       case 'tab': tab = +b.dataset.t; subOpenFor = null; render(); window.scrollTo({ top: 0 }); FX.sound.tick(); break;
-      case 'stock': stockModal(); break;
+      case 'stock': Stk.edit = null; Stk.subFor = null; stockModal(); break;
       case 'dash': DB.open(); break;
       case 'menu': if ($('menuPop').classList.contains('hidden')) menuOpen(); else menuClose(); break;
       case 'later-open': { const tk = task(b.dataset.id); if (tk) laterSheet(tk); break; }
@@ -1197,6 +1245,9 @@
         toast(`「${tk.text.slice(0, 14)}」を今日に入れた`); break;
       }
       case 'stock-open': { const tk = task(b.dataset.id); if (tk) stockSheet(tk); break; }
+      case 'stk-tog': { const id = b.dataset.id; if (Stk.open.has(id)) { Stk.open.delete(id); if (Stk.subFor === id) Stk.subFor = null; } else Stk.open.add(id); stockModal(); break; }
+      case 'stk-sub': stkSaveEdit(); Stk.edit = null; Stk.subFor = b.dataset.id; Stk.open.add(b.dataset.id); stockModal(); break;
+      case 'stk-edit': stkSaveEdit(); Stk.edit = b.dataset.id; Stk.subFor = null; stockModal(); break;
       case 'stock-del': {
         const tk = task(b.dataset.id); if (!tk) break;
         const gone = S.tasks.filter((x) => x.id === tk.id || x.parent === tk.id);
